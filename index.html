@@ -1597,6 +1597,38 @@ const api = (() => {
       return { ok: true };
     },
 
+    /* Cambio de email de acceso (1/2): se confirma la contraseña actual con un cliente aparte (sin tocar la
+       sesión abierta) y se pide el cambio. Supabase manda un código de 6 dígitos al email nuevo. */
+    async changeEmailStart(password, newEmail) {
+      const cur = ((this.user() || {}).email || '').toLowerCase();
+      newEmail = String(newEmail || '').trim().toLowerCase();
+      if (!cur) return { ok: false, error: 'Tu sesión venció. Volvé a ingresar y probá de nuevo.' };
+      if (newEmail === cur) return { ok: false, error: 'Ese ya es tu email actual.' };
+      try {
+        const tmp = window.supabase.createClient(PCFG.supabaseUrl, PCFG.supabaseAnonKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'pc-reauth' } });
+        const r = await tmp.auth.signInWithPassword({ email: cur, password });
+        try { await tmp.auth.signOut({ scope: 'local' }); } catch (e) { /* ok */ }
+        if (r.error) return { ok: false, error: /invalid|credentials/i.test(r.error.message || '') ? 'La contraseña actual no es correcta.' : errMsg(r.error) };
+      } catch (e) { return { ok: false, error: 'No pudimos verificar tu contraseña. Probá de nuevo.' }; }
+      const { error } = await client.auth.updateUser({ email: newEmail });
+      if (error) {
+        const m = error.message || '';
+        if (/already|registered|exists/i.test(m) || error.code === 'email_exists') return { ok: false, error: 'Ese email ya tiene una cuenta en Cafeteando. Usá otro.' };
+        if (error.status === 429 || /rate|seconds/i.test(m)) return { ok: false, error: 'Pediste varios códigos seguidos. Esperá un minuto y probá de nuevo.' };
+        if (/invalid.*email|email.*invalid/i.test(m)) return { ok: false, error: 'Revisá el email nuevo: parece que no es válido.' };
+        return { ok: false, error: errMsg(error) };
+      }
+      return { ok: true };
+    },
+    /* Cambio de email de acceso (2/2): se confirma con el código. done=true cuando el email ya cambió. */
+    async changeEmailVerify(email, code) {
+      const { data, error } = await client.auth.verifyOtp({ email: String(email).trim().toLowerCase(), token: String(code).trim(), type: 'email_change' });
+      if (error) return { ok: false, error: /expired|invalid|otp|token/i.test(error.message || '') ? 'El código no es correcto o ya venció. Revisalo o pedí uno nuevo.' : errMsg(error) };
+      try { await client.auth.refreshSession(); } catch (e) { /* ok */ }
+      const u = (data && data.user) || this.user() || {};
+      return { ok: true, email: u.email || '', done: !!u.email && u.email.toLowerCase() === String(email).trim().toLowerCase() };
+    },
+
     async updatePassword(password) {
       const { error } = await client.auth.updateUser({ password });
       if (error) return { ok: false, error: errMsg(error) };
@@ -2542,7 +2574,7 @@ function mCanje(){
  <div class="card"><div class="grid g2">${st.map(([t,d],i)=>`<div style="display:flex;gap:12px"><div class="kpi" style="font-size:26px;min-width:30px">${i+1}</div><div><h3>${t}</h3><p class="muted">${d}</p></div></div>`).join('')}</div></div>
  <div class="cols"><div class="card"><h2>Si el canje no funciona</h2><br><p>• <b>Fuera de horario:</b> el canje solo se habilita dentro de tus horarios.<br>• <b>Cupo agotado:</b> ya se usaron todos los cafés del día. Se renueva solo mañana, o podés subirlo en Horarios y cupo.<br>• <b>Límite del usuario:</b> cada usuario tiene un máximo de canjes por mes.<br>• <b>Local oculto o pendiente:</b> revisá tu estado en Inicio.</p></div>
  <div class="card help-card"><span class="hc-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/></svg></span><h2>¿Necesitás ayuda?</h2><p class="muted" style="margin:4px 0 14px">Escribinos y te respondemos lo antes posible. Por WhatsApp es más rápido.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm btn-wa" target="_blank" rel="noopener" href="${typeof waHelpUrl==='function'?waHelpUrl():'#'}"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" style="margin-right:6px;vertical-align:-3px"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2z"/></svg>Escribinos por WhatsApp</a><a class="btn sec sm hc-mail" href="mailto:contactocafeteando@gmail.com">contactocafeteando@gmail.com</a></div></div></div>`}
-function mCuenta(){return `<div class="top"><h1>Mi cuenta</h1></div><div class="cols lastfull"><div class="card"><div class="acc-av"><div class="av big">${avatarInner()}</div><div class="acc-avt"><h2 style="margin:0 0 2px">Foto del portal de comercios</h2><p class="hint">JPG, PNG o WebP.</p><div class="acc-avb"><button class="btn sec sm" data-av-up>${window.__avatar?'Cambiar foto':'Subir foto'}</button>${window.__avatar?'<button class="btn sec sm" data-av-del>Quitar</button>':''}<input type="file" id="avfile" accept="image/png,image/jpeg,image/webp" hidden></div></div></div><div class="grid g2"><div class="field"><label>Email</label><input value="${esc(bizMail())}" disabled><p class="hint" style="margin-top:6px">Este email es solo para el portal de comercios. Si querés usar la app como cliente, registrate con otro email.</p></div>${fld({id:'ac_phone',label:'Teléfono',rules:'req,phone',type:'tel',def:api.live?(FD.ob_wsp||''):'11 5555-1234',ac:'tel'})}</div><button class="btn sm" data-phone-save>Guardar</button></div><div class="card"><h2>Avisos por email</h2><p class="muted" style="margin:10px 0 12px">Te escribimos a ${esc(bizMail())}.</p>${[['Cambios en el estado de tu adhesión (aprobada, correcciones, rechazo)','',true],['Cambios publicados o rechazados en tu cafetería','',true],['Recordatorio antes de que termine una pausa programada','pause_reminder',false],['Novedades de Cafeteando','news',false]].map(([l,k,lock])=>`<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)"><span>${l}</span>${lock?'<span class="badge b-aprobado" style="white-space:nowrap">Siempre activo</span>':`<button type="button" class="toggle ${emailPrefs[k]?'on':''}" data-tg="${k}" aria-label="${l}"></button>`}</div>`).join('')}</div><div class="card"><h2>Documentos legales</h2><p style="margin-top:8px"><a href="#" data-legal="terminos">Términos y condiciones</a> · <a href="#" data-legal="privacidad">Política de privacidad</a> · <a href="#" data-m="adh">Condiciones del servicio (v${accV})</a></p></div><div class="card" data-pwcard><h2>Cambiar contraseña</h2><br><div class="grid g2"><div>${fld({id:'ac_p1',label:'Nueva contraseña',rules:'req,pass',eye:true,ac:'new-password',hint:'Mínimo 8 caracteres, con una letra y un número.'})}</div><div>${fld({id:'ac_p2',label:'Repetir contraseña',rules:'req,match',match:'ac_p1',eye:true,ac:'new-password'})}<p class="pmatch" id="pc-match" aria-live="polite"></p></div></div><button class="btn sec sm" data-pw-update>Actualizar contraseña</button></div><div class="card" style="border:1.5px solid var(--bad)"><h2 style="color:var(--bad-text)">Baja de cuenta y datos</h2><p class="muted" style="margin:4px 0 12px">Podés dar de baja tu cuenta y eliminar tus datos personales. Tu local deja de figurar en la app y no recibe más canjes. Es definitivo: no se puede deshacer. Apenas se completa, te enviamos un email de confirmación.</p><button class="btn bad sm" data-baja>Eliminar mi cuenta y mis datos</button></div></div><button class="btn sec" data-logout>Cerrar sesión</button>`}
+function mCuenta(){return `<div class="top"><h1>Mi cuenta</h1></div><div class="cols lastfull"><div class="card"><div class="acc-av"><div class="av big">${avatarInner()}</div><div class="acc-avt"><h2 style="margin:0 0 2px">Foto del portal de comercios</h2><p class="hint">JPG, PNG o WebP.</p><div class="acc-avb"><button class="btn sec sm" data-av-up>${window.__avatar?'Cambiar foto':'Subir foto'}</button>${window.__avatar?'<button class="btn sec sm" data-av-del>Quitar</button>':''}<input type="file" id="avfile" accept="image/png,image/jpeg,image/webp" hidden></div></div></div><div class="grid g2"><div class="field"><label>Email</label><input value="${esc(bizMail())}" disabled><p class="hint" style="margin-top:6px">Este email es solo para el portal de comercios. Si querés usar la app como cliente, registrate con otro email.</p>${api.live?'<button type="button" class="btn sec sm" data-email-change style="margin-top:8px">Cambiar email</button>':''}</div>${fld({id:'ac_phone',label:'Teléfono',rules:'req,phone',type:'tel',def:api.live?(FD.ob_wsp||''):'11 5555-1234',ac:'tel'})}</div><button class="btn sm" data-phone-save>Guardar</button></div><div class="card"><h2>Avisos por email</h2><p class="muted" style="margin:10px 0 12px">Te escribimos a ${esc(bizMail())}.</p>${[['Cambios en el estado de tu adhesión (aprobada, correcciones, rechazo)','',true],['Cambios publicados o rechazados en tu cafetería','',true],['Recordatorio antes de que termine una pausa programada','pause_reminder',false],['Novedades de Cafeteando','news',false]].map(([l,k,lock])=>`<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)"><span>${l}</span>${lock?'<span class="badge b-aprobado" style="white-space:nowrap">Siempre activo</span>':`<button type="button" class="toggle ${emailPrefs[k]?'on':''}" data-tg="${k}" aria-label="${l}"></button>`}</div>`).join('')}</div><div class="card"><h2>Documentos legales</h2><p style="margin-top:8px"><a href="#" data-legal="terminos">Términos y condiciones</a> · <a href="#" data-legal="privacidad">Política de privacidad</a> · <a href="#" data-m="adh">Condiciones del servicio (v${accV})</a></p></div><div class="card" data-pwcard><h2>Cambiar contraseña</h2><br><div class="grid g2"><div>${fld({id:'ac_p1',label:'Nueva contraseña',rules:'req,pass',eye:true,ac:'new-password',hint:'Mínimo 8 caracteres, con una letra y un número.'})}</div><div>${fld({id:'ac_p2',label:'Repetir contraseña',rules:'req,match',match:'ac_p1',eye:true,ac:'new-password'})}<p class="pmatch" id="pc-match" aria-live="polite"></p></div></div><button class="btn sec sm" data-pw-update>Actualizar contraseña</button></div><div class="card" style="border:1.5px solid var(--bad)"><h2 style="color:var(--bad-text)">Baja de cuenta y datos</h2><p class="muted" style="margin:4px 0 12px">Podés dar de baja tu cuenta y eliminar tus datos personales. Tu local deja de figurar en la app y no recibe más canjes. Es definitivo: no se puede deshacer. Apenas se completa, te enviamos un email de confirmación.</p><button class="btn bad sm" data-baja>Eliminar mi cuenta y mis datos</button></div></div><button class="btn sec" data-logout>Cerrar sesión</button>`}
 
 /* ---------- ADMIN ---------- */
 function kgrid(t,items){return `<h3 style="margin:22px 0 10px">${t}</h3><div class="grid g4 kg">${items.map(([l,v,h])=>`<div class="card" style="margin:0"><div class="muted">${l}</div><div class="kpi">${v}</div><div class="hint">${h||'&nbsp;'}</div></div>`).join('')}</div>`}
@@ -4861,6 +4893,84 @@ function navRestore() {
 document.addEventListener('click', (e) => {
   if (e.target.closest && e.target.closest('[data-logout]')) { try { sessionStorage.removeItem(NAV_KEY); } catch (err) { /* */ } }
 }, true);
+
+</script>
+<script>
+/* ===== Cambiar el email de acceso (Mi cuenta) =====
+   Paso 1: email nuevo + contraseña actual (se verifica sin tocar la sesión abierta).
+   Paso 2: código de 6 dígitos que llega al email nuevo. Si Supabase pide también confirmar desde el
+   email actual ("Secure email change"), se pide ese segundo código.
+   Al confirmarse: la base actualiza el email de contacto del comercio, avisa al email anterior y
+   le manda un aviso al equipo de Cafeteando para actualizar la planilla. */
+function emailChangeModal() {
+  if (!api.live) { toast('Disponible en el portal real.'); return; }
+  const cur = bizMail();
+  const m = document.createElement('div');
+  m.style.cssText = 'position:fixed;inset:0;background:#2b1d1699;z-index:90;display:grid;place-items:center;padding:16px';
+  document.body.append(m);
+  let newEmail = '', step = 1, busy = false, needOld = false;
+  const close = () => m.remove();
+  const view = () => {
+    const err = '<p class="hint ec-err" role="alert" style="color:var(--bad-text);min-height:18px;margin:6px 0 0"></p>';
+    if (step === 1) {
+      m.innerHTML = `<div class="card" style="max-width:460px;width:100%;margin:0"><h2>Cambiar email de acceso</h2>
+        <p class="muted" style="margin:6px 0 14px">Hoy entrás con <b>${esc(cur)}</b>. Te vamos a mandar un código al email nuevo para confirmar que es tuyo.</p>
+        <div class="field"><label for="ec_new">Email nuevo</label><input id="ec_new" type="email" autocomplete="email" inputmode="email" maxlength="200" value="${esc(newEmail)}"></div>
+        <div class="field"><label for="ec_pw">Tu contraseña actual</label><input id="ec_pw" type="password" autocomplete="current-password"></div>
+        <p class="hint">Por seguridad te pedimos la contraseña. No cambia: vas a seguir usando la misma.</p>${err}
+        <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px"><button class="btn sec" data-ec-x>Cancelar</button><button class="btn" data-ec-go>Enviar código</button></div></div>`;
+      setTimeout(() => { const i = m.querySelector('#ec_new'); if (i) i.focus(); }, 30);
+    } else {
+      const toOld = needOld;
+      m.innerHTML = `<div class="card" style="max-width:460px;width:100%;margin:0"><h2>${toOld ? 'Falta un paso' : 'Revisá tu email nuevo'}</h2>
+        <p class="muted" style="margin:6px 0 14px">${toOld ? `Ya confirmamos <b>${esc(newEmail)}</b>. Por seguridad, escribí también el código que te mandamos a tu email actual, <b>${esc(cur)}</b>.` : `Te mandamos un código de 6 dígitos a <b>${esc(newEmail)}</b>. Escribilo acá para confirmar el cambio. Si no lo ves, revisá spam o promociones.`}</p>
+        <div class="field"><label for="ec_code">Código</label><input id="ec_code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" style="font-size:22px;letter-spacing:.3em;text-align:center"></div>${err}
+        <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:10px;align-items:center"><a href="#" data-ec-back class="hint">${toOld ? '' : 'Cambiar el email o reenviar el código'}</a><span style="display:flex;gap:8px"><button class="btn sec" data-ec-x>Cancelar</button><button class="btn" data-ec-ok>Confirmar</button></span></div></div>`;
+      setTimeout(() => { const i = m.querySelector('#ec_code'); if (i) i.focus(); }, 30);
+    }
+    mountModal(m);
+  };
+  const showErr = (t) => { const e = m.querySelector('.ec-err'); if (e) e.textContent = t || ''; };
+  const setBusy = (b, sel, label) => { busy = b; const x = m.querySelector(sel); if (x) { x.disabled = b; if (label) x.textContent = label; } };
+  m.addEventListener('click', async (e) => {
+    if (e.target === m || e.target.closest('[data-ec-x]')) { close(); return; }
+    if (e.target.closest('[data-ec-back]')) { e.preventDefault(); if (!needOld) { step = 1; view(); } return; }
+    if (busy) return;
+    if (e.target.closest('[data-ec-go]')) {
+      newEmail = (m.querySelector('#ec_new').value || '').trim().toLowerCase();
+      const pw = m.querySelector('#ec_pw').value || '';
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(newEmail)) return showErr('Revisá el email nuevo: parece que no es válido.');
+      if (!pw) return showErr('Escribí tu contraseña actual.');
+      setBusy(true, '[data-ec-go]', 'Enviando…');
+      const r = await api.changeEmailStart(pw, newEmail);
+      setBusy(false, '[data-ec-go]', 'Enviar código');
+      if (!r.ok) return showErr(r.error);
+      step = 2; needOld = false; view();
+      return;
+    }
+    if (e.target.closest('[data-ec-ok]')) {
+      const code = (m.querySelector('#ec_code').value || '').replace(/\s/g, '');
+      if (!/^\d{6,10}$/.test(code)) return showErr('Escribí el código de 6 dígitos que te llegó por email.');
+      setBusy(true, '[data-ec-ok]', 'Confirmando…');
+      const r = await api.changeEmailVerify(needOld ? cur : newEmail, code);
+      setBusy(false, '[data-ec-ok]', 'Confirmar');
+      if (!r.ok) return showErr(r.error);
+      if (!r.done && !needOld) { needOld = true; view(); return; }
+      close();
+      render();
+      confirmModal({ title: 'Listo, tu email cambió', text: `Desde ahora entrás al portal con <b>${esc(newEmail)}</b> y tu misma contraseña. Los avisos de Cafeteando van a llegar ahí. Le mandamos un aviso a tu email anterior por seguridad.`, ok: 'Entendido', cancel: 'Cerrar', onOk: () => {} });
+    }
+  });
+  m.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') close();
+    if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); const b = m.querySelector(step === 1 ? '[data-ec-go]' : '[data-ec-ok]'); if (b) b.click(); }
+  });
+  view();
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-email-change]');
+  if (b) { e.preventDefault(); emailChangeModal(); }
+});
 
 </script>
 </body>
