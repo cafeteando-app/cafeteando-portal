@@ -2499,6 +2499,7 @@ function mDisp(){return `<div class="top"><div><h1>Horarios y cupo</h1><p class=
  <span></span></div>`).join('')}</div><details class="card fold" ${closuresList().length||window.__clOpen?'open':''}><summary><h2><span class="ds-n">3</span>Cierres especiales</h2></summary>${closuresHtml()}<div class="grid g3" style="margin-top:12px"><div><label for="cl_f">Desde</label><input id="cl_f" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div><label for="cl_t">Hasta</label><input id="cl_t" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div style="align-self:end"><button class="btn sec" data-cl-add>Agregar cierre</button></div></div><div class="ferr" id="cl_e" role="alert"></div><p class="hint" style="margin-top:8px">Para feriados o días puntuales. La app muestra tu local cerrado esos días y no permite canjes. Para un solo día, poné la misma fecha en "Desde" y "Hasta".</p><details class="pg"><summary>¿Cierre especial, pausa o interruptor? Cuál usar</summary>${pauseGuide()}</details></details></div><div class="stack">
  <div class="card"><h2><span class="ds-n">2</span>Cupo diario de cafés ${tip('Cupo: la cantidad máxima de cafés que entregás por día en canjes.')}</h2><br><div class="field" style="max-width:260px"><label>Cafés por día</label><input type="number" value="${Number.isInteger(cupo)?cupo:''}" placeholder="Ej: 10" min="${MIN_CUPO}" data-cupo style="${cupoOk()||!Number.isInteger(cupo)?'':'border-color:var(--bad-text)'}"><div class="hint" style="${cupoOk()?'':'color:var(--bad-text);font-weight:600'}">Mínimo obligatorio: ${MIN_CUPO} cafés por día. Recomendamos 10.</div></div>
  <p class="hint" style="margin-bottom:12px">Cada canje es un café de especialidad. La variedad la elegís vos al momento del canje: acá solo indicás cuántos.</p><div class="note"><b>¿Qué pasa si se agota?</b> La app deja de ofrecer canjes en tu local hasta el día siguiente, cuando el cupo se renueva solo. Si cambiás el cupo, se aplica al instante y los canjes de hoy se respetan.</div></div>
+ ${typeof takeAwayCard==='function'?takeAwayCard():''}
  ${extraCard()}
  </div></div>${typeof policyLegend==='function'?policyLegend():''}${saveBar('Guardar cambios')}`}
 
@@ -4970,6 +4971,57 @@ function emailChangeModal() {
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-email-change]');
   if (b) { e.preventDefault(); emailChangeModal(); }
+});
+
+</script>
+<script>
+/* ===== Take away opcional (Horarios y cupo → "Modalidad del canje") =====
+   Solo aparece cuando Cafeteando lo habilita (app_config.take_away_feature = 'on').
+   El comercio lo activa o desactiva cuando quiera, sin revisión. Se guarda en la cafetería y la app
+   muestra "Take away" en la ficha del local. */
+let TA = { rid: null, loaded: false, feature: false, on: false, busy: false };
+
+function takeAwayCard() {
+  if (!api.live) return '';
+  const rid = (window.__histRaw || {}).rid;
+  if (!rid) return '';
+  if (TA.rid !== rid) {
+    TA = { rid, loaded: false, feature: false, on: false, busy: false };
+    api._rpc('my_take_away', { p_request: rid }).then((r) => {
+      if (TA.rid !== rid || !r.ok || !r.data) return;
+      TA.feature = !!r.data.feature; TA.on = !!r.data.on; TA.loaded = true;
+      if (TA.feature && mview === 'disp') render();
+    });
+  }
+  if (!TA.loaded || !TA.feature) return '';
+  const row = (label, right) => `<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)"><span>${label}</span>${right}</div>`;
+  return `<div class="card" id="ta-card"><h2>Modalidad del canje ${tip('Cómo pueden recibir el café los usuarios en tu local.')}</h2>
+    <p class="muted" style="margin:6px 0 10px">Elegí si además del consumo en el local querés ofrecer el café para llevar.</p>
+    ${row('<b>Consumo en el local</b>', '<span class="badge b-aprobado" style="white-space:nowrap">Siempre activo</span>')}
+    ${row(`<span><b>También ofrezco take away</b><span class="hint" style="display:block;margin-top:2px">${TA.on ? 'Activo: la app muestra «Take away» en la ficha de tu local.' : 'Desactivado: los usuarios solo pueden canjear para consumir en el local.'}</span></span>`, `<button type="button" class="toggle ${TA.on ? 'on' : ''}" data-ta-toggle aria-pressed="${TA.on}" aria-label="También ofrezco take away" ${TA.busy ? 'disabled' : ''}></button>`)}
+    <div class="note" style="margin-top:12px"><b>Es opcional</b> y lo podés activar o desactivar cuando quieras. En las dos modalidades el usuario tiene que <b>pedir y abonar un producto adicional propio</b> y mostrarte la pantalla de <b>«Canje exitoso»</b> antes de que le entregues el café. El cupo diario es el mismo para consumo en el local y para llevar.</div></div>`;
+}
+
+async function takeAwaySet(on) {
+  TA.busy = true; render();
+  const r = await api._rpc('set_my_take_away', { p_request: TA.rid, p_on: on });
+  TA.busy = false;
+  if (!r.ok) { render(); toast(/FEATURE_OFF/.test(r.error || '') ? 'Esta opción todavía no está disponible.' : (r.error || 'No pudimos guardar el cambio. Probá de nuevo.')); return; }
+  TA.on = on; render();
+  toast(on ? 'Listo: ya ofrecés take away. La app lo muestra en la ficha de tu local.' : 'Listo: desactivaste el take away. Los canjes quedan solo para consumo en el local.');
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-ta-toggle]');
+  if (!b || TA.busy) return;
+  e.preventDefault();
+  if (TA.on) { takeAwaySet(false); return; }
+  confirmModal({
+    title: '¿Ofrecer también take away?',
+    text: 'Los usuarios van a poder pedir su café para llevar. Igual que en el local, cada uno tiene que pedir y abonar un producto adicional propio y mostrarte «Canje exitoso» antes de que le entregues el café. Lo podés desactivar cuando quieras.',
+    ok: 'Activar take away',
+    onOk: () => takeAwaySet(true),
+  });
 });
 
 </script>
