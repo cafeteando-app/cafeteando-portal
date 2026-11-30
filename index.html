@@ -1391,6 +1391,16 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 .rep-btip .rbt-c{color:#ffffffcc}
 .rep-btip em{display:block;margin-top:6px;font-style:normal;color:#ffffff99}
 
+/* café de bienvenida en reportes */
+.rep-col i.w{background:linear-gradient(180deg,#E2B04A,#C08A1E)}
+.rep-col i.w+i.m{border-radius:0;min-height:0}
+.rep-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:2px}
+.rep-legend span{display:inline-flex;align-items:center;gap:6px}
+.rep-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;background:linear-gradient(180deg,var(--terracota),var(--terracota-oscuro))}
+.rep-legend i.w{background:linear-gradient(180deg,#E2B04A,#C08A1E)}
+.rep-btip .rbt-w{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;background:#E2B04A;color:#2b1d16;font-size:10.5px;font-weight:700}
+.rep-btip .rbt-wn{display:inline;font-size:12px;font-weight:600;color:#E2B04A}
+
 </style>
 </head>
 <body>
@@ -3822,6 +3832,7 @@ const REP = { cache: {}, loading: {}, error: {} };
 const REP_MENU = [
   ['red', 'Resumen de la red', 'Canjes, socios, ocupación de cupos e ingresos del período.', true],
   ['crecimiento', 'Crecimiento', 'Cómo crecen los usuarios registrados y los socios con membresía activa, por día, semana o mes.', true],
+  ['bienvenida', 'Café de bienvenida', 'Quiénes canjearon el café de regalo sin ser socios, en qué local y cuántos se suscribieron después.', true],
   ['ranking', 'Ranking de locales', 'Qué locales tienen más canjes, cuáles se quedan sin cupo y cuáles necesitan difusión.', true],
   ['ficha', 'Ficha por local', 'Canjes por día, horarios fuertes y socios que vuelven, local por local.', true],
   ['socios', 'Socios', 'Cuánto usan la membresía, cuántos locales recorren y quiénes están en riesgo de baja.', true],
@@ -3840,8 +3851,9 @@ let alDays = 14, repCafe = '', repSort = { k: 'reds', dir: -1 };
 api.adminReportMemberships = () => api._rpc('admin_report_memberships', {});
 let grGrain = 'week';
 const grN = { day: 30, week: 12, month: 12 };
+api.adminReportWelcome = (days, exTest) => api._rpc('admin_report_welcome', { p_days: days, p_exclude_test: exTest });
 api.adminReportGrowth = () => api._rpc('admin_report_growth', { p_grain: grGrain, p_periods: grN[grGrain] });
-const REP_RPC = { red: 'adminReportNetwork', socios: 'adminReportMembers', alertas: 'adminReportAlerts', ranking: 'adminReportRanking', barrios: 'adminReportBarrios', ficha: 'adminReportCafe', membresias: 'adminReportMemberships', crecimiento: 'adminReportGrowth' };
+const REP_RPC = { red: 'adminReportNetwork', socios: 'adminReportMembers', alertas: 'adminReportAlerts', ranking: 'adminReportRanking', barrios: 'adminReportBarrios', ficha: 'adminReportCafe', membresias: 'adminReportMemberships', crecimiento: 'adminReportGrowth', bienvenida: 'adminReportWelcome' };
 const repCurDays = () => (repView === 'alertas' ? alDays : repDays);
 
 function repKey() { return repView + '|' + repCurDays() + '|' + (repExTest ? 1 : 0) + (repView === 'ficha' ? '|' + (repCafe || 'auto') : '') + (repView === 'crecimiento' ? '|' + grGrain + '|' + grN[grGrain] : ''); }
@@ -3883,8 +3895,13 @@ function repBars(series, det) {
   const total = S.reduce((a, x) => a + x.n, 0);
   if (!total) return '<div class="empty" style="padding:26px 10px"><b>Sin canjes en este período</b><p class="muted">Cuando los socios empiecen a canjear, acá vas a ver la evolución día a día.</p></div>';
   if (det) REP_DET = det;
-  const cols = S.map((x, i) => `<div class="rep-col${det && x.n ? ' rep-colh' : ''}" ${det ? `data-rd="${x.d}"` : `title="${repDate(x.d)}: ${x.n} canje${x.n === 1 ? '' : 's'}"`} aria-label="${repDate(x.d)}: ${x.n} canje${x.n === 1 ? '' : 's'}"><span class="rep-v">${x.n || ''}</span><i style="height:${Math.round((x.n / max) * 100)}%"></i><small>${i % step === 0 || i === S.length - 1 ? repDate(x.d) : ''}</small></div>`).join('');
-  return `<div class="rep-barsw"><div class="rep-bars" role="img" aria-label="Canjes por día">${cols}</div>${det ? '<div class="rep-btip" role="status" aria-live="polite"></div>' : ''}</div>${det ? '<p class="hint" style="margin-top:4px">Pasá el mouse por una columna para ver quién canjeó y en qué local.</p>' : ''}`;
+  const anyW = S.some((x) => x.w > 0);
+  /* columnas apiladas: abajo canjes de socios, arriba cafés de bienvenida */
+  const seg = (x) => { const w = Number(x.w || 0), m = x.n - w; if (!w) return `<i style="height:${Math.round((x.n / max) * 100)}%"></i>`; return `<i class="w" style="height:${Math.round((w / max) * 100)}%"></i>${m > 0 ? `<i class="m" style="height:${Math.round((m / max) * 100)}%"></i>` : ''}`; };
+  const lbl = (x) => `${repDate(x.d)}: ${x.n} canje${x.n === 1 ? '' : 's'}${x.w ? ` (${x.w} de bienvenida)` : ''}`;
+  const cols = S.map((x, i) => `<div class="rep-col${det && x.n ? ' rep-colh' : ''}" ${det ? `data-rd="${x.d}"` : `title="${lbl(x)}"`} aria-label="${lbl(x)}"><span class="rep-v">${x.n || ''}</span>${seg(x)}<small>${i % step === 0 || i === S.length - 1 ? repDate(x.d) : ''}</small></div>`).join('');
+  const legend = anyW ? '<div class="rep-legend"><span><i class="m"></i>Socios</span><span><i class="w"></i>Café de bienvenida</span></div>' : '';
+  return `<div class="rep-barsw"><div class="rep-bars" role="img" aria-label="Canjes por día">${cols}</div>${det ? '<div class="rep-btip" role="status" aria-live="polite"></div>' : ''}</div>${legend}${det ? '<p class="hint" style="margin-top:4px">Pasá el mouse por una columna para ver quién canjeó, en qué local y si fue un café de bienvenida.</p>' : ''}`;
 }
 /* detalle de canjes por día al pasar el mouse por las columnas */
 let REP_DET = {};
@@ -3895,8 +3912,9 @@ function repBarTip(col) {
   wrap.querySelectorAll('.rep-col.on').forEach((c) => c.classList.remove('on'));
   col.classList.add('on');
   const dt = new Date(d + 'T12:00:00'), MAXL = 14;
-  const head = `<small>${REP_DIAS[dt.getDay()]} ${repDate(d)}</small><b>${L.length} canje${L.length === 1 ? '' : 's'}</b>`;
-  const rows = L.length ? `<ul>${L.slice(0, MAXL).map((x) => `<li><span class="rbt-h">${esc(x.h)}</span><span class="rbt-u">${esc(x.u)}</span><span class="rbt-c">${esc(x.c)}${x.b ? ` · ${esc(x.b)}` : ''}</span></li>`).join('')}</ul>${L.length > MAXL ? `<em>y ${L.length - MAXL} más</em>` : ''}` : '<em>Sin canjes este día</em>';
+  const nw = L.filter((x) => x.k === 'w').length;
+  const head = `<small>${REP_DIAS[dt.getDay()]} ${repDate(d)}</small><b>${L.length} canje${L.length === 1 ? '' : 's'}${nw ? ` <span class="rbt-wn">· ${nw} de bienvenida</span>` : ''}</b>`;
+  const rows = L.length ? `<ul>${L.slice(0, MAXL).map((x) => `<li><span class="rbt-h">${esc(x.h)}</span><span class="rbt-u">${esc(x.u)}</span><span class="rbt-c">${esc(x.c)}${x.b ? ` · ${esc(x.b)}` : ''}${x.k === 'w' ? ' <span class="rbt-w">Bienvenida</span>' : ''}</span></li>`).join('')}</ul>${L.length > MAXL ? `<em>y ${L.length - MAXL} más</em>` : ''}` : '<em>Sin canjes este día</em>';
   tip.innerHTML = head + rows;
   tip.style.display = 'block';
   const wr = wrap.getBoundingClientRect(), cr = col.getBoundingClientRect(), tw = tip.offsetWidth;
@@ -3921,14 +3939,15 @@ function repRed() {
   if (REP.error[k] && !c) return controls + `<div class="card"><p class="muted">${esc(REP.error[k])}</p></div>`;
   if (!c) return controls + '<div class="card"><p class="muted">Cargando el reporte…</p></div>';
   const R = c.data, C = R.cur || {}, P = R.prev || {}, S = R.snap || {};
-  const perMember = C.members ? (C.redemptions / C.members) : 0;
+  const redM = C.red_members != null ? C.red_members : C.redemptions, redW = Number(C.red_welcome || 0);
+  const perMember = C.members ? (redM / C.members) : 0;
   const occRaw = C.offered ? (C.red_visible / C.offered) * 100 : 0;
   const occ = occRaw && occRaw < 1 ? occRaw.toLocaleString('es-AR', { maximumFractionDigits: 2 }) : (Math.round(occRaw * 10) / 10).toLocaleString('es-AR');
   return controls + `<p class="hint rep-per">Del <b>${repDate(R.from)}</b> al <b>${repDate(R.to)}</b> · comparado con el ${repDate(R.prev_from)} al ${repDate(R.prev_to)}.${R.exclude_test ? ' No incluye locales de prueba.' : ''}</p>
   <div class="grid g3 rep-grid">
-    ${repCard('Canjes', repNum(C.redemptions), repDelta(C.redemptions, P.redemptions))}
-    ${repCard('Socios que canjearon', repNum(C.members), repDelta(C.members, P.members))}
-    ${repCard('Canjes por socio', perMember ? perMember.toLocaleString('es-AR', { maximumFractionDigits: 1 }) : '0', `Promedio del período (máximo posible: ${R.days} canjes, 1 por día)`)}
+    ${repCard('Canjes', repNum(C.redemptions), `${repNum(redM)} de socios · ${repNum(redW)} de bienvenida<br>${repDelta(C.redemptions, P.redemptions)}`)}
+    ${repCard('Socios que canjearon', repNum(C.members), `${C.welcome_users ? `+ ${repNum(C.welcome_users)} persona${C.welcome_users === 1 ? '' : 's'} con café de bienvenida<br>` : ''}${repDelta(C.members, P.members)}`)}
+    ${repCard('Canjes por socio', perMember ? perMember.toLocaleString('es-AR', { maximumFractionDigits: 1 }) : '0', `Canjes de socios en el período (máximo posible: ${R.days}, 1 por día)`)}
     ${repCard('Ocupación de cupos', occ + '%', `${repNum(C.red_visible)} canje${C.red_visible === 1 ? '' : 's'} sobre ${repNum(C.offered)} cupos ofrecidos`)}
     ${repCard('Locales con canjes', repNum(C.cafes_with), `De ${repNum(S.visible_cafes)} visibles hoy · ${repDelta(C.cafes_with, P.cafes_with)}`)}
     ${repCard('Ingresos', repMoney(C.revenue), `${repNum(C.payments)} pago${C.payments === 1 ? '' : 's'} aprobado${C.payments === 1 ? '' : 's'} · ${repDelta(C.revenue, P.revenue, true)}`)}
@@ -3945,7 +3964,7 @@ function repRed() {
       <li><span>Usuarios registrados en la app</span><b>${repNum(S.registered_users)}</b></li>
     </ul></div>
   </div>
-  <p class="hint rep-note"><b>Cómo se calcula:</b> los días se cuentan en hora de Argentina. La ocupación compara los canjes en locales visibles con los cupos que ofrecieron los días que abren según su horario (no descuenta cierres especiales). Los ingresos suman los pagos aprobados del período. Actualizado ${fmtDT(c.at)}.</p>`;
+  <p class="hint rep-note"><b>Cómo se calcula:</b> los días se cuentan en hora de Argentina. La ocupación compara los canjes en locales visibles con los cupos que ofrecieron los días que abren según su horario (no descuenta cierres especiales). Los ingresos suman los pagos aprobados del período. "Canjes" incluye los de socios y los cafés de bienvenida (el café de regalo de quien todavía no es socio); "Socios que canjearon" y "Canjes por socio" cuentan solo canjes de socios. Actualizado ${fmtDT(c.at)}.</p>`;
 }
 
 function repControls() {
@@ -4001,7 +4020,7 @@ function repSocios() {
   <div class="card"><h2>Los que más la usan</h2>${top.length ? repTable(['Socio', 'Tipo', 'Canjes', 'Locales distintos'], top.map((x) => `<tr><td>${repWho(x)}</td><td>${repKind(x.kind)}</td><td><b>${repNum(x.reds)}</b></td><td>${repNum(x.cafes)}</td></tr>`)) : repOk('Todavía no hay canjes en este período', 'Cuando los socios empiecen a canjear, acá vas a ver quiénes más la usan.')}</div>
   <div class="card"><h2>En riesgo de baja <span class="rep-count">${risk.length}</span></h2><p class="hint">Socios con membresía paga que llevan al menos 10 días de su ciclo actual y canjearon 1 café o ninguno, o que no canjean hace 14 días o más. Ordenados por fecha de renovación: los primeros son los más urgentes para contactar.</p>
     ${risk.length ? repTable(['Socio', 'Estado', 'Renueva / vence', 'Canjes en el ciclo', 'Último canje'], risk.map((x) => { const soon = x.ren && new Date(x.ren) - Date.now() < 7 * 864e5; return `<tr><td>${repWho(x)}</td><td>${repKind(x.kind)}</td><td>${repFD(x.ren)}${soon ? '<div class="hint rep-warn">En menos de 7 días</div>' : ''}</td><td><b>${repNum(x.c_reds)}</b>${x.cycle_day != null ? `<div class="hint">Día ${repNum(x.cycle_day)} del ciclo</div>` : ''}</td><td>${x.last_d ? `${repFD(x.last_d)}<div class="hint">${repAgo(x.since)}</div>` : '<span class="muted">Nunca canjeó</span>'}</td></tr>`; })) : repOk('Ningún socio en riesgo', 'Los socios pagos vienen usando la membresía (los que están en sus primeros 10 días de ciclo no se cuentan todavía).')}</div>
-  <p class="hint rep-note"><b>Cómo se calcula:</b> "socios con acceso" incluye a quienes renuevan, a quienes cancelaron pero siguen usando hasta que termine su ciclo y a los vitalicios. El ciclo actual se toma como el mes previo a la fecha de renovación. Actualizado ${fmtDT(st.at)}.</p>`;
+  <p class="hint rep-note"><b>Cómo se calcula:</b> "socios con acceso" incluye a quienes renuevan, a quienes cancelaron pero siguen usando hasta que termine su ciclo y a los vitalicios. El ciclo actual se toma como el mes previo a la fecha de renovación. Solo se cuentan canjes de socios: los cafés de bienvenida están en su propia sección. Actualizado ${fmtDT(st.at)}.</p>`;
 }
 
 function repAlertas() {
@@ -4021,7 +4040,7 @@ function repAlertas() {
     NR.length ? repTable(['Local', 'Barrio', 'Último canje', 'En la red desde', 'Cupo diario'], NR.map((x) => { const s = repDaysSince(x.last_d); const nuevo = repDaysSince(x.added) != null && repDaysSince(x.added) < n; return `<tr><td><b>${esc(x.name)}</b>${nuevo ? '<div class="hint">Se sumó hace poco</div>' : ''}</td><td>${esc(x.neighborhood || '—')}</td><td>${x.last_d ? `${repFD(x.last_d)}<div class="hint">${repAgo(s)}</div>` : '<span class="muted">Nunca tuvo canjes</span>'}</td><td>${repFD(x.added)}</td><td>${repNum(x.stock)}</td></tr>`; })) : repOk('Todos los locales tuvieron canjes', 'Ningún local visible quedó sin movimiento en el período.'))}
   ${sec('cupo', 'Locales con cupo agotado', SO.length, `Locales que llegaron a su cupo diario de cafés al menos un día en los últimos ${n} días. Si se repite, conviene proponerles subir el cupo.`,
     SO.length ? repTable(['Local', 'Barrio', 'Cupo diario', 'Días agotados', 'Último día agotado'], SO.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.neighborhood || '—')}</td><td>${repNum(x.stock)}</td><td><b>${repNum(x.days_out)}</b></td><td>${repFD(x.last_d)}</td></tr>`)) : repOk('Ningún local agotó su cupo', 'Hay cupo disponible de sobra en todos los locales.'))}
-  ${sec('inact', 'Socios inactivos', IN.length, `Socios con membresía vigente que no canjearon ningún café en los últimos ${n} días. Un recordatorio puede ayudar a que vuelvan.`,
+  ${sec('inact', 'Socios inactivos', IN.length, `Socios con membresía vigente que no canjearon ningún café de socio en los últimos ${n} días (el café de bienvenida no cuenta). Un recordatorio puede ayudar a que vuelvan.`,
     IN.length ? repTable(['Socio', 'Estado', 'Último canje', 'Renueva / vence'], IN.map((x) => `<tr><td>${repWho(x)}</td><td>${repKind(x.kind)}</td><td>${x.last_d ? `${repFD(x.last_d)}<div class="hint">${repAgo(repDaysSince(x.last_d))}</div>` : '<span class="muted">Nunca canjeó</span>'}</td><td>${x.kind === 'vitalicio' ? '<span class="muted">No vence</span>' : repFD(x.ren)}</td></tr>`)) : repOk('Todos los socios están activos', 'Cada socio con membresía vigente canjeó al menos un café.'))}
   ${sec('datos', 'Fichas incompletas', IC.length, 'Locales visibles en la app a los que les falta información. Una ficha completa atrae más visitas.',
     IC.length ? repTable(['Local', 'Barrio', 'Qué falta'], IC.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.neighborhood || '—')}</td><td>${(x.issues || []).map((i) => `<span class="badge b-pendiente rep-iss">${esc(i)}</span>`).join(' ')}</td></tr>`)) : repOk('Todas las fichas están completas', 'Ningún local visible tiene datos faltantes.'))}
@@ -4030,6 +4049,28 @@ function repAlertas() {
 
 const repOcc = (reds, offered) => { if (!offered) return null; const p = (reds / offered) * 100; return p; };
 const repPctTxt = (p) => (p == null ? '—' : (p > 0 && p < 1 ? p.toLocaleString('es-AR', { maximumFractionDigits: 2 }) : (Math.round(p * 10) / 10).toLocaleString('es-AR')) + '%');
+
+/* ---------- Café de bienvenida (canje de regalo para quien todavía no es socio) ---------- */
+const WC_ST = { activo: ['Se suscribió · activo', 'b-aprobado'], pago_pendiente: ['Se suscribió · pago pendiente', 'b-pendiente'], cancelo: ['Se suscribió y canceló', 'b-pendiente'], no: ['Todavía no se suscribió', 'b-borrador'], borrado: ['Cuenta borrada', 'b-borrador'] };
+const wcSt = (s) => { const x = WC_ST[s] || [s || '—', 'b-borrador']; return `<span class="badge ${x[1]}">${esc(x[0])}</span>`; };
+function repBienvenida() {
+  const st = repState(); if (st.html) return st.html;
+  const R = st.R, K = R.k || {}, L = R.list || [], BC = R.by_cafe || [];
+  const conv = repPct(K.converted, K.users);
+  const fdt = (s) => { if (!s) return '—'; const [d, h] = String(s).split(' '); return repFD(d) + (h ? ` <span class="hint">${esc(h)}</span>` : ''); };
+  return st.controls + `<p class="hint rep-per">Del <b>${repDate(R.from)}</b> al <b>${repDate(R.to)}</b>.${R.exclude_test ? ' No incluye locales de prueba.' : ''}${R.enabled ? '' : ' <b>El café de bienvenida está desactivado en la app.</b>'}</p>
+  <div class="grid g3 rep-grid">
+    ${repCard('Cafés de bienvenida', repNum(K.redemptions), `${repNum(K.all_time)} desde que se lanzó`)}
+    ${repCard('Se suscribieron después', conv + '%', `${repNum(K.converted)} de ${repNum(K.users)} persona${K.users === 1 ? '' : 's'} · ${repNum(K.active_now)} sigue${K.active_now === 1 ? '' : 'n'} activa${K.active_now === 1 ? '' : 's'}`)}
+    ${repCard('Días hasta suscribirse', K.avg_days != null ? Number(K.avg_days).toLocaleString('es-AR', { maximumFractionDigits: 1 }) : '—', K.avg_days != null ? 'Promedio entre el café de regalo y la suscripción' : 'Todavía nadie se suscribió después del café')}
+  </div>
+  <div class="card"><h2>Cafés de bienvenida por día</h2>${repBars(R.series)}</div>
+  <div class="card"><h2>Por local <span class="rep-count">${BC.length}</span></h2><p class="hint">Clientes nuevos que cada cafetería conoció gracias a Cafeteando, y cuántos se hicieron socios.</p>
+    ${BC.length ? repTable(['Local', 'Cafés de bienvenida', 'Se suscribieron', 'Conversión'], BC.map((x) => `<tr><td><b>${esc(x.cafe)}</b><div class="hint">${esc(x.barrio || '—')}</div></td><td><b>${repNum(x.n)}</b></td><td>${repNum(x.conv)}</td><td>${repPct(x.conv, x.n)}%</td></tr>`)) : repOk('Todavía no hay cafés de bienvenida', 'Cuando alguien sin membresía canjee su café de regalo, vas a ver en qué local lo hizo.')}</div>
+  <div class="card"><h2>Quiénes lo canjearon <span class="rep-count">${L.length}</span></h2><p class="hint">Los más recientes primero. El estado es el de hoy.</p>
+    ${L.length ? repTable(['Persona', 'Canjeó', 'Local', 'Hoy', 'Se suscribió'], L.map((x) => `<tr><td>${repWho(x)}</td><td>${fdt(x.at)}</td><td>${esc(x.cafe)}${x.barrio ? `<div class="hint">${esc(x.barrio)}</div>` : ''}</td><td>${wcSt(x.estado)}</td><td>${x.sub_at ? `${repFD(x.sub_at)}<div class="hint">${x.days === 0 ? 'el mismo día' : `${repNum(x.days)} día${x.days === 1 ? '' : 's'} después`}</div>` : '<span class="muted">—</span>'}</td></tr>`)) : repOk('Todavía no hay cafés de bienvenida', 'Acá vas a ver a cada persona que canjeó su café de regalo.')}</div>
+  <p class="hint rep-note"><b>Cómo se calcula:</b> el café de bienvenida es el canje de regalo de alguien que todavía no es socio (uno por persona y por celular). Queda marcado así en el momento del canje, así que no cambia si después se suscribe. "Se suscribieron después" cuenta a quienes hoy son socios, tienen el pago pendiente o se suscribieron y cancelaron. Los días se cuentan desde el café hasta la primera suscripción en Mercado Pago. Actualizado ${fmtDT(st.at)}.</p>`;
+}
 
 /* ---------- Ranking de locales ---------- */
 function repRankTag(x, days) {
@@ -4055,7 +4096,7 @@ function repRanking() {
   const best = (key) => vis.filter((x) => x[key] > 0).sort((a, b) => b[key] - a[key])[0];
   const b1 = best('reds'), b2 = best('repeat'), b3 = best('occ');
   const noMov = vis.filter((x) => !x.reds).length, full = vis.filter((x) => x.days_out >= 2 || x.occ >= 80).length;
-  const H = [['name', 'Local'], ['reds', 'Canjes'], ['members', 'Socios'], ['repeat', 'Vuelven'], ['occ', 'Ocupación'], ['days_out', 'Días sin cupo'], ['last_d', 'Último canje']];
+  const H = [['name', 'Local'], ['reds', 'Canjes'], ['welcome', 'Bienvenida'], ['members', 'Socios'], ['repeat', 'Vuelven'], ['occ', 'Ocupación'], ['days_out', 'Días sin cupo'], ['last_d', 'Último canje']];
   const th = H.map(([key, l]) => `<th><button type="button" class="rep-sort ${k === key ? 'on' : ''}" data-repsort="${key}">${l}${k === key ? (dir < 0 ? ' ▼' : ' ▲') : ''}</button></th>`).join('') + '<th>Estado</th>';
   return st.controls + `<p class="hint rep-per">Del <b>${repDate(R.from)}</b> al <b>${repDate(R.to)}</b>. Incluye los locales visibles y los ocultos que tuvieron canjes en el período.${R.exclude_test ? ' No incluye locales de prueba.' : ''}</p>
   <div class="grid g3 rep-grid">
@@ -4068,9 +4109,9 @@ function repRanking() {
     ${repCard('Locales que se quedan sin cupo', repNum(full), 'agotaron el cupo 2 días o más, o usan el 80% de sus cupos')}
   </div>
   <div class="card"><h2>Todos los locales</h2><p class="hint">Tocá el título de una columna para ordenar.</p>
-    ${rows.length ? `<div class="rep-tw"><table class="rep-rank"><tr><th>#</th>${th}</tr>${sorted.map((x, i) => `<tr><td class="muted">${i + 1}</td><td><button type="button" class="rep-link" data-repficha="${esc(x.id)}">${esc(x.name)}</button><div class="hint">${esc(x.neighborhood || '—')}</div></td><td><b>${repNum(x.reds)}</b>${x.prev || x.reds ? `<div class="hint">${x.prev ? `antes ${repNum(x.prev)}` : 'antes 0'}</div>` : ''}</td><td>${repNum(x.members)}</td><td>${repNum(x.repeat)}</td><td>${repPctTxt(x.offered ? x.occ : null)}<div class="hint">cupo ${repNum(x.stock)}/día</div></td><td>${repNum(x.days_out)}</td><td>${x.last_d ? `${repFD(x.last_d)}<div class="hint">${repAgo(repDaysSince(x.last_d))}</div>` : '<span class="muted">Nunca</span>'}</td><td>${repRankTag(x, R.days)}</td></tr>`).join('')}</table></div>` : repOk('No hay locales para mostrar', 'Cuando haya locales visibles en la app, van a aparecer acá.')}
+    ${rows.length ? `<div class="rep-tw"><table class="rep-rank"><tr><th>#</th>${th}</tr>${sorted.map((x, i) => `<tr><td class="muted">${i + 1}</td><td><button type="button" class="rep-link" data-repficha="${esc(x.id)}">${esc(x.name)}</button><div class="hint">${esc(x.neighborhood || '—')}</div></td><td><b>${repNum(x.reds)}</b>${x.prev || x.reds ? `<div class="hint">${x.prev ? `antes ${repNum(x.prev)}` : 'antes 0'}</div>` : ''}</td><td>${x.welcome ? `<b>${repNum(x.welcome)}</b>` : '<span class="muted">0</span>'}</td><td>${repNum(x.members)}</td><td>${repNum(x.repeat)}</td><td>${repPctTxt(x.offered ? x.occ : null)}<div class="hint">cupo ${repNum(x.stock)}/día</div></td><td>${repNum(x.days_out)}</td><td>${x.last_d ? `${repFD(x.last_d)}<div class="hint">${repAgo(repDaysSince(x.last_d))}</div>` : '<span class="muted">Nunca</span>'}</td><td>${repRankTag(x, R.days)}</td></tr>`).join('')}</table></div>` : repOk('No hay locales para mostrar', 'Cuando haya locales visibles en la app, van a aparecer acá.')}
   </div>
-  <p class="hint rep-note"><b>Cómo se calcula:</b> "Socios" son socios distintos que canjearon; "Vuelven" son los que canjearon 2 veces o más en ese local. "Ocupación" compara los canjes con los cupos ofrecidos los días que el local abre. "Días sin cupo" son los días en que se agotó su cupo diario. "Antes" es la cantidad de canjes del período anterior de igual duración. Tocá el nombre de un local para ver su ficha. Actualizado ${fmtDT(st.at)}.</p>`;
+  <p class="hint rep-note"><b>Cómo se calcula:</b> "Canjes" incluye los cafés de bienvenida; "Bienvenida" son los cafés de regalo que canjeó gente que todavía no era socia (clientes nuevos que el local conoció por Cafeteando). "Socios" son socios distintos que canjearon; "Vuelven" son los que canjearon 2 veces o más en ese local. "Ocupación" compara los canjes con los cupos ofrecidos los días que el local abre. "Días sin cupo" son los días en que se agotó su cupo diario. "Antes" es la cantidad de canjes del período anterior de igual duración. Tocá el nombre de un local para ver su ficha. Actualizado ${fmtDT(st.at)}.</p>`;
 }
 
 /* ---------- Ficha por local ---------- */
@@ -4096,7 +4137,7 @@ function repFicha() {
   const regs = R.regulars || [];
   return st.controls + sel + `<p class="hint rep-per">Del <b>${repDate(R.from)}</b> al <b>${repDate(R.to)}</b>.</p>
   <div class="grid g3 rep-grid">
-    ${repCard('Canjes', repNum(K.reds), `${repNum(K.total_all)} desde que se sumó a la red`)}
+    ${repCard('Canjes', repNum(K.reds), `${K.welcome ? `${repNum(K.reds - K.welcome)} de socios · ${repNum(K.welcome)} de bienvenida<br>` : ''}${repNum(K.total_all)} desde que se sumó a la red${K.welcome_all ? ` (${repNum(K.welcome_all)} de bienvenida)` : ''}`)}
     ${repCard('Socios distintos', repNum(K.members), `${repNum(K.members_all)} en total desde que se sumó`)}
     ${repCard('Socios que vuelven', repNum(K.repeat), 'Canjearon 2 veces o más en el período')}
     ${repCard('Ocupación de cupos', repPctTxt(occ), `${repNum(K.reds)} sobre ${repNum(K.offered)} cupos (${repNum(K.open_days)} días abierto × ${repNum(C.stock)})`)}
@@ -4117,7 +4158,7 @@ function repFicha() {
       <li><span>En la red desde</span><b class="rep-plain">${repFD(C.added)}</b></li>
     </ul><h3 class="rep-h3">Horarios</h3><ul class="rep-snap rep-sched">${sched}</ul></div>
   </div>
-  <p class="hint rep-note"><b>Cómo se calcula:</b> días y horas en hora de Argentina. La ocupación compara los canjes con los cupos de los días que el local abre según su horario (no descuenta cierres especiales). Actualizado ${fmtDT(st.at)}.</p>`;
+  <p class="hint rep-note"><b>Cómo se calcula:</b> días y horas en hora de Argentina. La ocupación compara los canjes con los cupos de los días que el local abre según su horario (no descuenta cierres especiales). Los cafés de bienvenida cuentan en canjes y ocupación, pero no en "Socios distintos" ni en "Socios que vuelven". Actualizado ${fmtDT(st.at)}.</p>`;
 }
 
 /* ---------- Barrios ---------- */
@@ -4308,7 +4349,7 @@ document.addEventListener('click', async (e) => {
 function liveReportes() {
   const cur = REP_MENU.find((m) => m[0] === repView) || REP_MENU[0];
   const menu = `<div class="rep-menu" role="tablist" aria-label="Reportes">${REP_MENU.map(([k, t, d, ok]) => `<button class="rep-btn ${repView === k ? 'on' : ''} ${ok ? '' : 'soon'}" ${ok ? `data-repv="${k}"` : 'disabled aria-disabled="true"'} role="tab" aria-selected="${repView === k}"><b>${t}</b><span>${d}</span>${ok ? '' : '<em>Próximamente</em>'}</button>`).join('')}</div>`;
-  const V = { red: repRed, crecimiento: repCrecimiento, ranking: repRanking, ficha: repFicha, socios: repSocios, membresias: repMembresias, barrios: repBarrios, alertas: repAlertas };
+  const V = { red: repRed, crecimiento: repCrecimiento, bienvenida: repBienvenida, ranking: repRanking, ficha: repFicha, socios: repSocios, membresias: repMembresias, barrios: repBarrios, alertas: repAlertas };
   const body = V[repView] ? V[repView]() : '';
   return `<div class="top"><div><h1>Reportes</h1><p class="muted">Elegí qué querés explorar.</p></div></div>${menu}<h2 class="rep-h">${cur[1]}</h2>${body}`;
 }
