@@ -4162,6 +4162,8 @@ function repFicha() {
 }
 
 /* ---------- Barrios ---------- */
+let barAll = false;
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-barall]'); if (!b) return; e.preventDefault(); barAll = !barAll; render(); });
 function repBarrioTag(x) {
   if (!x.cafes && x.interested) return '<span class="badge rep-bad">Faltan cafeterías</span>';
   if (x.cafes && x.interested / x.cafes >= 5) return '<span class="badge b-pendiente">Mucha demanda</span>';
@@ -4173,15 +4175,15 @@ function repBarrios() {
   const st = repState(); if (st.html) return st.html;
   const R = st.R, rows = R.rows || [];
   const withCafes = rows.filter((x) => x.cafes), missing = rows.filter((x) => !x.cafes && x.interested).sort((a, b) => b.interested_members - a.interested_members || b.interested - a.interested);
-  const top = missing.slice(0, 8);
+  const top = barAll ? missing : missing.slice(0, 8);
   return st.controls + `<p class="hint rep-per">Canjes del <b>${repDate(R.from)}</b> al <b>${repDate(R.to)}</b>. La demanda sale de las zonas que cada usuario eligió en la app como "dónde suele tomar café".</p>
   <div class="grid g3 rep-grid">
     ${repCard('Barrios con cafeterías', repNum(withCafes.length), `${repNum(withCafes.reduce((a, x) => a + x.cafes, 0))} locales visibles en total`)}
     ${repCard('Barrios pedidos sin cafeterías', repNum(missing.length), 'Usuarios los eligieron, pero no hay locales visibles')}
     ${repCard('Usuarios que eligieron zonas', repNum(R.users_with_zones), `${repNum(R.members_with_zones)} de ellos son socios con acceso`)}
   </div>
-  <div class="card"><h2>Dónde sumar cafeterías</h2><p class="hint">Barrios sin locales visibles. La barra y el número muestran cuántos usuarios eligieron el barrio; a la derecha, cuántos de ellos son socios con acceso. Ordenados primero por socios.</p>
-    ${top.length ? `<div class="rep-dow">${top.map((x) => { const max = Math.max(1, ...top.map((t) => t.interested)); return `<div class="rep-dr rep-dr-b"><span>${esc(x.name)}</span><div class="rep-dt"><i style="width:${Math.round((x.interested / max) * 100)}%"></i></div><b>${x.interested}</b><em>${x.interested_members} socio${x.interested_members === 1 ? '' : 's'}</em></div>`; }).join('')}</div>` : repOk('Todos los barrios pedidos tienen cafeterías', 'No hay barrios con demanda sin oferta.')}
+  <div class="card"><h2>Dónde sumar cafeterías</h2><p class="hint">Barrios sin locales visibles. La barra y el número muestran cuántos usuarios eligieron el barrio; a la derecha, cuántos de ellos son socios con acceso. Ordenados primero por socios. La demanda es la de hoy: el período elegido solo cambia la columna "Canjes" de la tabla de abajo.</p>
+    ${top.length ? `<div class="rep-dow">${top.map((x) => { const max = Math.max(1, ...top.map((t) => t.interested)); return `<div class="rep-dr rep-dr-b"><span>${esc(x.name)}</span><div class="rep-dt"><i style="width:${Math.round((x.interested / max) * 100)}%"></i></div><b>${x.interested}</b><em>${x.interested_members} socio${x.interested_members === 1 ? '' : 's'}</em></div>`; }).join('')}</div>${missing.length > 8 ? `<div style="margin-top:12px"><button type="button" class="btn sec sm" data-barall>${barAll ? 'Ver menos' : `Ver todos (${missing.length})`}</button></div>` : ''}` : repOk('Todos los barrios pedidos tienen cafeterías', 'No hay barrios con demanda sin oferta.')}
   </div>
   <div class="card"><h2>Oferta y demanda por barrio</h2>
     ${rows.length ? repTable(['Barrio', 'Locales visibles', 'Cupos por día', 'Canjes', 'Usuarios interesados', 'Socios interesados', 'Situación'], rows.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td>${repNum(x.cafes)}</td><td>${repNum(x.slots)}</td><td>${repNum(x.reds)}</td><td>${repNum(x.interested)}</td><td>${repNum(x.interested_members)}</td><td>${repBarrioTag(x)}</td></tr>`)) : repOk('Sin datos todavía', 'Cuando haya locales o usuarios con zonas elegidas, van a aparecer acá.')}
