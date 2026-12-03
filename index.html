@@ -2509,6 +2509,7 @@ function mDisp(){return `<div class="top"><div><h1>Horarios y cupo</h1><p class=
  <span></span></div>`).join('')}</div><details class="card fold" ${closuresList().length||window.__clOpen?'open':''}><summary><h2><span class="ds-n">3</span>Cierres especiales</h2></summary>${closuresHtml()}<div class="grid g3" style="margin-top:12px"><div><label for="cl_f">Desde</label><input id="cl_f" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div><label for="cl_t">Hasta</label><input id="cl_t" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div style="align-self:end"><button class="btn sec" data-cl-add>Agregar cierre</button></div></div><div class="ferr" id="cl_e" role="alert"></div><p class="hint" style="margin-top:8px">Para feriados o días puntuales. La app muestra tu local cerrado esos días y no permite canjes. Para un solo día, poné la misma fecha en "Desde" y "Hasta".</p><details class="pg"><summary>¿Cierre especial, pausa o interruptor? Cuál usar</summary>${pauseGuide()}</details></details></div><div class="stack">
  <div class="card"><h2><span class="ds-n">2</span>Cupo diario de cafés ${tip('Cupo: la cantidad máxima de cafés que entregás por día en canjes.')}</h2><br><div class="field" style="max-width:260px"><label>Cafés por día</label><input type="number" value="${Number.isInteger(cupo)?cupo:''}" placeholder="Ej: 10" min="${MIN_CUPO}" data-cupo style="${cupoOk()||!Number.isInteger(cupo)?'':'border-color:var(--bad-text)'}"><div class="hint" style="${cupoOk()?'':'color:var(--bad-text);font-weight:600'}">Mínimo obligatorio: ${MIN_CUPO} cafés por día. Recomendamos 10.</div></div>
  <p class="hint" style="margin-bottom:12px">Cada canje es un café de especialidad. La variedad la elegís vos al momento del canje: acá solo indicás cuántos.</p><div class="note"><b>¿Qué pasa si se agota?</b> La app deja de ofrecer canjes en tu local hasta el día siguiente, cuando el cupo se renueva solo. Si cambiás el cupo, se aplica al instante y los canjes de hoy se respetan.</div></div>
+ ${typeof coffeeMenuCard==='function'?coffeeMenuCard():''}
  ${typeof takeAwayCard==='function'?takeAwayCard():''}
  ${extraCard()}
  </div></div>${typeof policyLegend==='function'?policyLegend():''}${saveBar('Guardar cambios')}`}
@@ -5142,6 +5143,63 @@ document.addEventListener('click', async (ev) => {
   if (!r || !r.ok || !r.data) { w.close(); toast('No pudimos generar el PDF. Probá de nuevo.'); return; }
   w.document.open(); w.document.write(accDocHtml(r.data)); w.document.close();
   setTimeout(() => { try { w.focus(); w.print(); } catch (e) { /* ok */ } }, 400);
+});
+
+</script>
+<script>
+/* ===== Qué café ofrecés en el canje (Horarios y cupo → "Café del canje") =====
+   EN PREPARACIÓN: solo aparece si Cafeteando lo publica (app_config.coffee_menu_feature = 'on')
+   o para las cuentas de vista previa (app_config.coffee_menu_preview_emails). Los locales no la ven.
+   El comercio tilda uno o más cafés; se guarda en cafes."coffeeMenu" para que después lo use la app. */
+const CM_LIST = [
+  ['Cafés clásicos', [['espresso', 'Espresso'], ['doble_espresso', 'Doble espresso'], ['americano', 'Americano'], ['cold_brew', 'Cold brew'], ['lungo', 'Lungo'], ['ristretto', 'Ristretto']]],
+  ['Cafés con leche', [['cortado', 'Cortado'], ['cappuccino', 'Cappuccino'], ['flat_white', 'Flat white'], ['latte', 'Latte'], ['mocaccino', 'Mocaccino'], ['iced_latte', 'Iced latte']]],
+];
+let CM = { rid: null, loaded: false, feature: false, preview: true, saved: [], sel: null, busy: false };
+
+function coffeeMenuCard() {
+  if (!api.live) return '';
+  const rid = (window.__histRaw || {}).rid;
+  if (!rid) return '';
+  if (CM.rid !== rid) {
+    CM = { rid, loaded: false, feature: false, saved: [], sel: null, busy: false };
+    api._rpc('my_coffee_menu', { p_request: rid }).then((r) => {
+      if (CM.rid !== rid || !r.ok || !r.data) return;
+      CM.feature = !!r.data.feature; CM.preview = r.data.preview !== false; CM.saved = Array.isArray(r.data.items) ? r.data.items : []; CM.loaded = true;
+      if (CM.feature && mview === 'disp') render();
+    });
+  }
+  if (!CM.loaded || !CM.feature) return '';
+  const sel = new Set(CM.sel || CM.saved);
+  const dirty = CM.sel && (CM.sel.length !== CM.saved.length || CM.sel.some((x) => !CM.saved.includes(x)));
+  const col = ([t, items]) => `<div><p class="hint" style="margin:0 0 8px;font-weight:600;text-transform:uppercase;letter-spacing:.06em">${t}</p><div class="chips">${items.map(([k, l]) => `<button type="button" class="chip ${sel.has(k) ? 'on' : ''}" data-cm="${k}" aria-pressed="${sel.has(k)}">${l}</button>`).join('')}</div></div>`;
+  const ok = sel.size >= 1 && !CM.busy;
+  return `<div class="card" id="cm-card"><h2>Café del canje ${CM.preview ? '<span class="badge b-borrador" style="vertical-align:middle" title="Solo lo ves vos: los locales todavía no ven esta sección">Vista previa</span> ' : ''}${tip('Los socios ven en la app qué cafés podés darles en el canje, así no piden uno que no tenés.')}</h2>
+    <p class="muted" style="margin:6px 0 14px">Elegí qué cafés ofrecés a los socios en el canje. Podés elegir varios (mínimo uno). La app les va a mostrar esta lista en la ficha de tu local.</p>
+    <div class="grid g2" style="gap:18px">${CM_LIST.map(col).join('')}</div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px"><button type="button" class="btn sm" data-cm-save ${ok && (dirty || !CM.saved.length) ? '' : 'disabled style="opacity:.4;cursor:not-allowed"'}>${CM.busy ? 'Guardando…' : 'Guardar'}</button>
+    <span class="hint">${sel.size ? `${sel.size} café${sel.size === 1 ? '' : 's'} elegido${sel.size === 1 ? '' : 's'}` : 'Elegí al menos uno'}${dirty ? ' · sin guardar' : (CM.saved.length ? ' · guardado' : '')}</span></div></div>`;
+}
+
+document.addEventListener('click', async (e) => {
+  const c = e.target.closest && e.target.closest('[data-cm]');
+  if (c && !CM.busy) {
+    e.preventDefault();
+    const s = new Set(CM.sel || CM.saved), k = c.dataset.cm;
+    if (s.has(k)) s.delete(k); else s.add(k);
+    CM.sel = [...s]; render(); return;
+  }
+  const b = e.target.closest && e.target.closest('[data-cm-save]');
+  if (!b || b.disabled || CM.busy) return;
+  e.preventDefault();
+  const items = CM.sel || CM.saved;
+  if (!items.length) { toast('Elegí al menos un café.'); return; }
+  CM.busy = true; render();
+  const r = await api._rpc('set_my_coffee_menu', { p_request: CM.rid, p_items: items });
+  CM.busy = false;
+  if (!r.ok) { render(); toast(/FEATURE_OFF/.test(r.error || '') ? 'Esta opción todavía no está disponible.' : /MENU_EMPTY/.test(r.error || '') ? 'Elegí al menos un café.' : (r.error || 'No pudimos guardar. Probá de nuevo.')); return; }
+  CM.saved = (r.data && r.data.items) || items; CM.sel = null; render();
+  toast('Listo: guardamos los cafés que ofrecés en el canje.');
 });
 
 </script>
