@@ -1401,6 +1401,10 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 .rep-btip .rbt-w{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;background:#E2B04A;color:#2b1d16;font-size:10.5px;font-weight:700}
 .rep-btip .rbt-wn{display:inline;font-size:12px;font-weight:600;color:#E2B04A}
 
+/* café del canje: tiras de chips */
+#cm-card .cm-row{margin-top:10px}
+#cm-card .cm-lbl{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px}
+
 </style>
 </head>
 <body>
@@ -2506,10 +2510,9 @@ function mDisp(){return `<div class="top"><div><h1>Horarios y cupo</h1><p class=
  <div class="cols disp"><div class="stack"><div class="card"><h2><span class="ds-n">1</span>Días y horarios para canjes ${tip('Franja: el rango de horas en que los usuarios pueden canjear su café en tu local.')}</h2><p class="muted" style="margin:4px 0 14px">Son los horarios que ve la app para canjear. Elegí una franja por día, de al menos 4 horas seguidas.</p>
  ${sched.map((d,i)=>`<div class="week2"><b>${DAYS[i]}</b><button class="toggle ${d.on?'on':''}" data-ton="${i}"></button>
  <div class="rngs">${d.on?d.r.map((r,k)=>`<div class="rng">${tsel(r[0],`data-rin="${i},${k},0" aria-label="Hora de apertura, ${DAYS[i]}"`,T30.filter(t=>mins(t)<=1410-240))}<span>a</span>${tsel(r[1],`data-rin="${i},${k},1" aria-label="Hora de cierre, ${DAYS[i]}"`,T30.filter(t=>!r[0]||mins(t)-mins(r[0])>=240))}${d.r.length>1?`<button class="x" data-rdel="${i},${k}" title="Quitar franja">×</button>`:''}${rOk(r)||(!r[0]&&!r[1])?'':'<small class="err">Mínimo 4 hs seguidas</small>'}</div>`).join(''):'<span class="hint">Cerrado</span>'}</div>
- <span></span></div>`).join('')}</div><details class="card fold" ${closuresList().length||window.__clOpen?'open':''}><summary><h2><span class="ds-n">3</span>Cierres especiales</h2></summary>${closuresHtml()}<div class="grid g3" style="margin-top:12px"><div><label for="cl_f">Desde</label><input id="cl_f" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div><label for="cl_t">Hasta</label><input id="cl_t" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div style="align-self:end"><button class="btn sec" data-cl-add>Agregar cierre</button></div></div><div class="ferr" id="cl_e" role="alert"></div><p class="hint" style="margin-top:8px">Para feriados o días puntuales. La app muestra tu local cerrado esos días y no permite canjes. Para un solo día, poné la misma fecha en "Desde" y "Hasta".</p><details class="pg"><summary>¿Cierre especial, pausa o interruptor? Cuál usar</summary>${pauseGuide()}</details></details></div><div class="stack">
+ <span></span></div>`).join('')}</div>${typeof coffeeMenuCard==='function'?coffeeMenuCard():''}<details class="card fold" ${closuresList().length||window.__clOpen?'open':''}><summary><h2><span class="ds-n">3</span>Cierres especiales</h2></summary>${closuresHtml()}<div class="grid g3" style="margin-top:12px"><div><label for="cl_f">Desde</label><input id="cl_f" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div><label for="cl_t">Hasta</label><input id="cl_t" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div style="align-self:end"><button class="btn sec" data-cl-add>Agregar cierre</button></div></div><div class="ferr" id="cl_e" role="alert"></div><p class="hint" style="margin-top:8px">Para feriados o días puntuales. La app muestra tu local cerrado esos días y no permite canjes. Para un solo día, poné la misma fecha en "Desde" y "Hasta".</p><details class="pg"><summary>¿Cierre especial, pausa o interruptor? Cuál usar</summary>${pauseGuide()}</details></details></div><div class="stack">
  <div class="card"><h2><span class="ds-n">2</span>Cupo diario de cafés ${tip('Cupo: la cantidad máxima de cafés que entregás por día en canjes.')}</h2><br><div class="field" style="max-width:260px"><label>Cafés por día</label><input type="number" value="${Number.isInteger(cupo)?cupo:''}" placeholder="Ej: 10" min="${MIN_CUPO}" data-cupo style="${cupoOk()||!Number.isInteger(cupo)?'':'border-color:var(--bad-text)'}"><div class="hint" style="${cupoOk()?'':'color:var(--bad-text);font-weight:600'}">Mínimo obligatorio: ${MIN_CUPO} cafés por día. Recomendamos 10.</div></div>
  <p class="hint" style="margin-bottom:12px">Cada canje es un café de especialidad. La variedad la elegís vos al momento del canje: acá solo indicás cuántos.</p><div class="note"><b>¿Qué pasa si se agota?</b> La app deja de ofrecer canjes en tu local hasta el día siguiente, cuando el cupo se renueva solo. Si cambiás el cupo, se aplica al instante y los canjes de hoy se respetan.</div></div>
- ${typeof coffeeMenuCard==='function'?coffeeMenuCard():''}
  ${typeof takeAwayCard==='function'?takeAwayCard():''}
  ${extraCard()}
  </div></div>${typeof policyLegend==='function'?policyLegend():''}${saveBar('Guardar cambios')}`}
@@ -5172,12 +5175,13 @@ function coffeeMenuCard() {
   if (!CM.loaded || !CM.feature) return '';
   const sel = new Set(CM.sel || CM.saved);
   const dirty = CM.sel && (CM.sel.length !== CM.saved.length || CM.sel.some((x) => !CM.saved.includes(x)));
-  const col = ([t, items]) => `<div><p class="hint" style="margin:0 0 8px;font-weight:600;text-transform:uppercase;letter-spacing:.06em">${t}</p><div class="chips">${items.map(([k, l]) => `<button type="button" class="chip ${sel.has(k) ? 'on' : ''}" data-cm="${k}" aria-pressed="${sel.has(k)}">${l}</button>`).join('')}</div></div>`;
+  /* formato tira, igual que "Servicios y opciones" */
+  const col = ([t, items]) => `<div class="cm-row"><span class="cm-lbl">${t}</span><div class="chips">${items.map(([k, l]) => `<button type="button" class="chip ${sel.has(k) ? 'on' : ''}" data-cm="${k}" aria-pressed="${sel.has(k)}">${l}</button>`).join('')}</div></div>`;
   const ok = sel.size >= 1 && !CM.busy;
   return `<div class="card" id="cm-card"><h2>Café del canje ${CM.preview ? '<span class="badge b-borrador" style="vertical-align:middle" title="Solo lo ves vos: los locales todavía no ven esta sección">Vista previa</span> ' : ''}${tip('Los socios ven en la app qué cafés podés darles en el canje, así no piden uno que no tenés.')}</h2>
-    <p class="muted" style="margin:6px 0 14px">Elegí qué cafés ofrecés a los socios en el canje. Podés elegir varios (mínimo uno). La app les va a mostrar esta lista en la ficha de tu local.</p>
-    <div class="grid g2" style="gap:18px">${CM_LIST.map(col).join('')}</div>
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px"><button type="button" class="btn sm" data-cm-save ${ok && (dirty || !CM.saved.length) ? '' : 'disabled style="opacity:.4;cursor:not-allowed"'}>${CM.busy ? 'Guardando…' : 'Guardar'}</button>
+    <p class="muted" style="margin:4px 0 12px">Elegí qué cafés ofrecés a los socios en el canje. Podés elegir varios (mínimo uno). La app les va a mostrar esta lista en la ficha de tu local.</p>
+    ${CM_LIST.map(col).join('')}
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn sm" data-cm-save ${ok && (dirty || !CM.saved.length) ? '' : 'disabled style="opacity:.4;cursor:not-allowed"'}>${CM.busy ? 'Guardando…' : 'Guardar'}</button>
     <span class="hint">${sel.size ? `${sel.size} café${sel.size === 1 ? '' : 's'} elegido${sel.size === 1 ? '' : 's'}` : 'Elegí al menos uno'}${dirty ? ' · sin guardar' : (CM.saved.length ? ' · guardado' : '')}</span></div></div>`;
 }
 
