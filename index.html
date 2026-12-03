@@ -5158,14 +5158,23 @@ const CM_LIST = [
   ['Cafés clásicos', [['espresso', 'Espresso'], ['doble_espresso', 'Doble espresso'], ['americano', 'Americano'], ['cold_brew', 'Cold brew'], ['lungo', 'Lungo'], ['ristretto', 'Ristretto']]],
   ['Cafés con leche', [['cortado', 'Cortado'], ['cappuccino', 'Cappuccino'], ['flat_white', 'Flat white'], ['latte', 'Latte'], ['mocaccino', 'Mocaccino'], ['iced_latte', 'Iced latte']]],
 ];
-let CM = { rid: null, loaded: false, feature: false, preview: true, saved: [], sel: null, busy: false };
+let CM = { rid: null, loaded: false, feature: false, preview: true, saved: [], sel: null, other: null, busy: false };
+const cmOtherOf = (arr) => { const x = (arr || []).find((i) => String(i).startsWith('otro:')); return x == null ? null : String(x).slice(5); };
+/* selección actual: cafés de la lista + "Otro" (texto libre) */
+function cmState() {
+  const std = (CM.sel || CM.saved).filter((x) => !String(x).startsWith('otro:') && x !== 'otro');
+  const otherOn = CM.sel ? CM.sel.includes('otro') : cmOtherOf(CM.saved) != null;
+  const otherTxt = CM.other != null ? CM.other : (cmOtherOf(CM.saved) || '');
+  const items = std.concat(otherOn ? ['otro:' + otherTxt.trim()] : []);
+  return { std, otherOn, otherTxt, items };
+}
 
 function coffeeMenuCard() {
   if (!api.live) return '';
   const rid = (window.__histRaw || {}).rid;
   if (!rid) return '';
   if (CM.rid !== rid) {
-    CM = { rid, loaded: false, feature: false, saved: [], sel: null, busy: false };
+    CM = { rid, loaded: false, feature: false, preview: true, saved: [], sel: null, other: null, busy: false };
     api._rpc('my_coffee_menu', { p_request: rid }).then((r) => {
       if (CM.rid !== rid || !r.ok || !r.data) return;
       CM.feature = !!r.data.feature; CM.preview = r.data.preview !== false; CM.saved = Array.isArray(r.data.items) ? r.data.items : []; CM.loaded = true;
@@ -5173,36 +5182,54 @@ function coffeeMenuCard() {
     });
   }
   if (!CM.loaded || !CM.feature) return '';
-  const sel = new Set(CM.sel || CM.saved);
-  const dirty = CM.sel && (CM.sel.length !== CM.saved.length || CM.sel.some((x) => !CM.saved.includes(x)));
+  const st = cmState(), sel = new Set(st.std);
+  const dirty = JSON.stringify(st.items.slice().sort()) !== JSON.stringify(CM.saved.slice().sort());
+  const otherBad = st.otherOn && st.otherTxt.trim().length < 2;
+  const n = st.items.length;
   /* formato tira, igual que "Servicios y opciones" */
-  const col = ([t, items]) => `<div class="cm-row"><span class="cm-lbl">${t}</span><div class="chips">${items.map(([k, l]) => `<button type="button" class="chip ${sel.has(k) ? 'on' : ''}" data-cm="${k}" aria-pressed="${sel.has(k)}">${l}</button>`).join('')}</div></div>`;
-  const ok = sel.size >= 1 && !CM.busy;
+  const col = ([t, items], last) => `<div class="cm-row"><span class="cm-lbl">${t}</span><div class="chips">${items.map(([k, l]) => `<button type="button" class="chip ${sel.has(k) ? 'on' : ''}" data-cm="${k}" aria-pressed="${sel.has(k)}">${l}</button>`).join('')}${last ? `<button type="button" class="chip ${st.otherOn ? 'on' : ''}" data-cm="otro" aria-pressed="${st.otherOn}">Otro</button>` : ''}</div></div>`;
+  const ok = n >= 1 && !otherBad && !CM.busy;
   return `<div class="card" id="cm-card"><h2>Café del canje ${CM.preview ? '<span class="badge b-borrador" style="vertical-align:middle" title="Solo lo ves vos: los locales todavía no ven esta sección">Vista previa</span> ' : ''}${tip('Los socios ven en la app qué cafés podés darles en el canje, así no piden uno que no tenés.')}</h2>
     <p class="muted" style="margin:4px 0 12px">Elegí qué cafés ofrecés a los socios en el canje. Podés elegir varios (mínimo uno). La app les va a mostrar esta lista en la ficha de tu local.</p>
-    ${CM_LIST.map(col).join('')}
+    ${CM_LIST.map((g, i) => col(g, i === CM_LIST.length - 1)).join('')}
+    ${st.otherOn ? `<div class="field" style="margin:12px 0 0;max-width:420px"><label for="cm_other">¿Qué otro café ofrecés?</label><input id="cm_other" maxlength="60" autocomplete="off" placeholder="Ej: Café de filtro, Chemex, Affogato" value="${esc(st.otherTxt)}" data-cm-other>${otherBad ? '<p class="hint" style="color:var(--danger,#b3261e)">Escribí el nombre del café.</p>' : ''}</div>` : ''}
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn sm" data-cm-save ${ok && (dirty || !CM.saved.length) ? '' : 'disabled style="opacity:.4;cursor:not-allowed"'}>${CM.busy ? 'Guardando…' : 'Guardar'}</button>
-    <span class="hint">${sel.size ? `${sel.size} café${sel.size === 1 ? '' : 's'} elegido${sel.size === 1 ? '' : 's'}` : 'Elegí al menos uno'}${dirty ? ' · sin guardar' : (CM.saved.length ? ' · guardado' : '')}</span></div></div>`;
+    <span class="hint">${n ? `${n} café${n === 1 ? '' : 's'} elegido${n === 1 ? '' : 's'}` : 'Elegí al menos uno'}${dirty ? ' · sin guardar' : (CM.saved.length ? ' · guardado' : '')}</span></div></div>`;
 }
+
+/* escribir en "Otro" sin perder el foco: se actualiza el estado y solo el botón/estado */
+document.addEventListener('input', (e) => {
+  const i = e.target.closest && e.target.closest('[data-cm-other]');
+  if (!i) return;
+  CM.other = i.value;
+  if (!CM.sel) CM.sel = cmState().std.concat(['otro']);
+  const st = cmState(), b = document.querySelector('[data-cm-save]');
+  const dirty = JSON.stringify(st.items.slice().sort()) !== JSON.stringify(CM.saved.slice().sort());
+  const ok = st.items.length >= 1 && st.otherTxt.trim().length >= 2 && (dirty || !CM.saved.length);
+  if (b) { b.disabled = !ok; b.style.opacity = ok ? '' : '.4'; b.style.cursor = ok ? '' : 'not-allowed'; }
+});
 
 document.addEventListener('click', async (e) => {
   const c = e.target.closest && e.target.closest('[data-cm]');
   if (c && !CM.busy) {
     e.preventDefault();
-    const s = new Set(CM.sel || CM.saved), k = c.dataset.cm;
+    const st = cmState(), s = new Set(st.std.concat(st.otherOn ? ['otro'] : [])), k = c.dataset.cm;
     if (s.has(k)) s.delete(k); else s.add(k);
-    CM.sel = [...s]; render(); return;
+    CM.sel = [...s]; render();
+    if (k === 'otro' && s.has('otro')) setTimeout(() => { const i = document.getElementById('cm_other'); if (i) i.focus(); }, 0);
+    return;
   }
   const b = e.target.closest && e.target.closest('[data-cm-save]');
   if (!b || b.disabled || CM.busy) return;
   e.preventDefault();
-  const items = CM.sel || CM.saved;
-  if (!items.length) { toast('Elegí al menos un café.'); return; }
+  const st = cmState();
+  if (!st.items.length) { toast('Elegí al menos un café.'); return; }
+  if (st.otherOn && st.otherTxt.trim().length < 2) { toast('Escribí qué otro café ofrecés.'); return; }
   CM.busy = true; render();
-  const r = await api._rpc('set_my_coffee_menu', { p_request: CM.rid, p_items: items });
+  const r = await api._rpc('set_my_coffee_menu', { p_request: CM.rid, p_items: st.items });
   CM.busy = false;
-  if (!r.ok) { render(); toast(/FEATURE_OFF/.test(r.error || '') ? 'Esta opción todavía no está disponible.' : /MENU_EMPTY/.test(r.error || '') ? 'Elegí al menos un café.' : (r.error || 'No pudimos guardar. Probá de nuevo.')); return; }
-  CM.saved = (r.data && r.data.items) || items; CM.sel = null; render();
+  if (!r.ok) { render(); toast(/FEATURE_OFF/.test(r.error || '') ? 'Esta opción todavía no está disponible.' : /MENU_EMPTY/.test(r.error || '') ? 'Elegí al menos un café.' : /OTHER_EMPTY/.test(r.error || '') ? 'Escribí qué otro café ofrecés.' : (r.error || 'No pudimos guardar. Probá de nuevo.')); return; }
+  CM.saved = (r.data && r.data.items) || st.items; CM.sel = null; CM.other = null; render();
   toast('Listo: guardamos los cafés que ofrecés en el canje.');
 });
 
