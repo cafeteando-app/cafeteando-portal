@@ -5187,11 +5187,13 @@ function coffeeMenuCard() {
   const otherBad = st.otherOn && st.otherTxt.trim().length < 2;
   const n = st.items.length;
   /* formato tira, igual que "Servicios y opciones" */
-  const col = ([t, items], last) => `<div class="cm-row"><span class="cm-lbl">${t}</span><div class="chips">${items.map(([k, l]) => `<button type="button" class="chip ${sel.has(k) ? 'on' : ''}" data-cm="${k}" aria-pressed="${sel.has(k)}">${l}</button>`).join('')}${last ? `<button type="button" class="chip ${st.otherOn ? 'on' : ''}" data-cm="otro" aria-pressed="${st.otherOn}">Otro</button>` : ''}</div></div>`;
+  const col = ([t, items]) => `<div class="cm-row"><span class="cm-lbl">${t}</span><div class="chips">${items.map(([k, l]) => `<button type="button" class="chip ${sel.has(k) ? 'on' : ''}" data-cm="${k}" aria-pressed="${sel.has(k)}">${l}</button>`).join('')}</div></div>`;
+  /* "Otro" va en su propia fila, aparte de clásicos y con leche */
+  const otherRow = `<div class="cm-row"><span class="cm-lbl">Otro café</span><div class="chips"><button type="button" class="chip ${st.otherOn ? 'on' : ''}" data-cm="otro" aria-pressed="${st.otherOn}">Otro</button></div></div>`;
   const ok = n >= 1 && !otherBad && !CM.busy;
   return `<div class="card" id="cm-card"><h2>Café del canje ${CM.preview ? '<span class="badge b-borrador" style="vertical-align:middle" title="Solo lo ves vos: los locales todavía no ven esta sección">Vista previa</span> ' : ''}${tip('Los socios ven en la app qué cafés podés darles en el canje, así no piden uno que no tenés.')}</h2>
     <p class="muted" style="margin:4px 0 12px">Elegí qué cafés ofrecés a los socios en el canje. Podés elegir varios (mínimo uno). La app les va a mostrar esta lista en la ficha de tu local.</p>
-    ${CM_LIST.map((g, i) => col(g, i === CM_LIST.length - 1)).join('')}
+    ${CM_LIST.map(col).join('')}${otherRow}
     ${st.otherOn ? `<div class="field" style="margin:12px 0 0;max-width:420px"><label for="cm_other">¿Qué otro café ofrecés?</label><input id="cm_other" maxlength="60" autocomplete="off" placeholder="Ej: Café de filtro, Chemex, Affogato" value="${esc(st.otherTxt)}" data-cm-other>${otherBad ? '<p class="hint" style="color:var(--danger,#b3261e)">Escribí el nombre del café.</p>' : ''}</div>` : ''}
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn sm" data-cm-save ${ok && (dirty || !CM.saved.length) ? '' : 'disabled style="opacity:.4;cursor:not-allowed"'}>${CM.busy ? 'Guardando…' : 'Guardar'}</button>
     <span class="hint">${n ? `${n} café${n === 1 ? '' : 's'} elegido${n === 1 ? '' : 's'}` : 'Elegí al menos uno'}${dirty ? ' · sin guardar' : (CM.saved.length ? ' · guardado' : '')}</span></div></div>`;
