@@ -5240,9 +5240,9 @@ document.addEventListener('click', async (e) => {
 /* ===== Reportes → Extrapolación =====
    Proyecta registrados y socios activos a futuro a partir de un período base elegido.
    Usa los mismos datos que "Crecimiento" (RPC admin_report_growth, por día, hasta 180 días). No escribe nada.
-   Dos escenarios: "Prudente" (repite el promedio diario de nuevos del período base)
-   y "Optimista" (ese ritmo sigue acelerando como en el período base, con tope de +10% por semana). */
-let exFrom = '', exTo = '', exMonths = 3, exMode = 'both';
+   Métodos: "Ritmo constante" (repite el promedio diario de nuevos del período base),
+   y "Ritmo en aumento" (ese ritmo sigue acelerando como en el período base, tope +10% por semana). */
+let exFrom = '', exTo = '', exMonths = 3, exMode = 'lin';
 const EX_KEY = 'extrapolacion|day|180';
 api.adminReportGrowthDaily = () => api._rpc('admin_report_growth', { p_grain: 'day', p_periods: 180 });
 REP_RPC.extrapolacion = 'adminReportGrowthDaily';
@@ -5345,18 +5345,22 @@ function repExtrapolacion() {
   const step = Math.max(1, Math.ceil(proj.length / 120));
   const projShow = proj.filter((x, i) => i % step === step - 1 || i === proj.length - 1);
   const end = proj[proj.length - 1];
-  const pctTxt = (r) => r.raw == null || r.raw <= 0 ? 'sin aceleración' : r.raw === Infinity || r.raw > EX_CAP ? 'acelera, tope +' + Math.round(EX_CAP * 100) + '% por semana' : 'acelera +' + (r.raw * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + '% por semana';
-  const linTxt = (v) => (v >= 0 ? '+' : '−') + Math.abs(v).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' por día';
+  const perDay = (v) => (v >= 0 ? '+' : '−') + Math.abs(v).toLocaleString('es-AR', { maximumFractionDigits: 1 });
   const val = (k) => exMode === 'lin' || Math.round(end[k]) === Math.round(end[k + '_hi']) ? repNum(Math.round(end[k])) : exMode === 'pct' ? repNum(Math.round(end[k + '_hi'])) : `${repNum(Math.round(end[k]))} <span class="muted" style="font-weight:600">a</span> ${repNum(Math.round(end[k + '_hi']))}`;
   const sub = (now) => `Hoy: <b>${repNum(now)}</b> · al ${esc(exLbl(horizon))}`;
 
+  const n1 = (v) => Math.abs(v).toLocaleString('es-AR', { maximumFractionDigits: 1 });
+  const exNote = exMode === 'lin'
+    ? `<div class="card" style="margin:0 0 12px;padding:12px 16px"><p style="margin:0"><b>Ritmo constante:</b> calcula cuántos se sumaron por día en promedio durante el período base y supone que se sigue sumando esa misma cantidad todos los días. Con el período elegido entraron <b>${n1(rr.lin)} registros por día</b>, así que en un mes se sumarían unos <b>${repNum(Math.round(rr.lin * 30))}</b>.</p></div>`
+    : `<div class="card" style="margin:0 0 12px;padding:12px 16px"><p style="margin:0"><b>Ritmo en aumento:</b> compara la primera mitad del período base con la segunda. Si el ritmo creció (por ejemplo, de 10 a 15 registros por día), supone que sigue acelerando a esa velocidad semana a semana, con un tope de +10% por semana para que no dé números irreales. Si el ritmo no creció, da lo mismo que ritmo constante. Necesita al menos 6 días de período base.</p><p class="hint" style="margin:6px 0 0">${days < 6 ? 'El período elegido tiene menos de 6 días, así que da lo mismo que ritmo constante.' : rr.acc > 0 ? `En el período elegido el ritmo de registros ${rr.raw > EX_CAP ? 'aceleró más de +10% por semana, así que se usa el tope' : `aceleró +${(rr.acc * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}% por semana`}.` : 'En el período elegido el ritmo de registros no aceleró, así que da lo mismo que ritmo constante.'}</p></div>`;
   const quick = [[7, '7 días'], [14, '14 días'], [30, '30 días'], ['all', 'Desde el inicio']];
   const isQ = (q) => exTo === yest && (q === 'all' ? exFrom === minD : exFrom === (exAdd(yest, -(q - 1)) < minD ? minD : exAdd(yest, -(q - 1))));
   const controls = `<div class="rep-ctl"><span class="hint" style="margin:0">Período base:</span><div class="chips" role="group" aria-label="Período base">${quick.map(([q, l]) => `<button class="chip ${isQ(q) ? 'on' : ''}" data-exq="${q}" aria-pressed="${isQ(q)}">${q === 'all' ? l : 'Últimos ' + l}</button>`).join('')}</div>
     <span class="rng"><label class="hint" style="margin:0">Desde <input type="date" data-exfrom value="${exFrom}" min="${minD}" max="${exAdd(exTo, -1)}"></label><label class="hint" style="margin:0">Hasta <input type="date" data-exto value="${exTo}" min="${exAdd(exFrom, 1)}" max="${yest}"></label></span></div>
     <div class="rep-ctl"><span class="hint" style="margin:0">Proyectar a:</span><div class="chips" role="group" aria-label="Horizonte">${[1, 3, 6, 12].map((m) => `<button class="chip ${exMonths === m ? 'on' : ''}" data-exm="${m}" aria-pressed="${exMonths === m}">${m} ${m === 1 ? 'mes' : 'meses'}</button>`).join('')}</div>
-    <div class="chips" role="group" aria-label="Escenario">${[['both', 'Rango'], ['lin', 'Prudente'], ['pct', 'Optimista']].map(([k, l]) => `<button class="chip ${exMode === k ? 'on' : ''}" data-exmode="${k}" aria-pressed="${exMode === k}">${l}</button>`).join('')}</div>
-    <button class="btn sm sec" data-exreload>Actualizar</button></div>`;
+    <button class="btn sm sec" data-exreload>Actualizar</button></div>
+    <div class="rep-ctl"><span class="hint" style="margin:0">Método de extrapolación:</span><div class="chips" role="group" aria-label="Método de extrapolación">${[['lin', 'Ritmo constante'], ['pct', 'Ritmo en aumento']].map(([k, l]) => `<button class="chip ${exMode === k ? 'on' : ''}" data-exmode="${k}" aria-pressed="${exMode === k}">${l}</button>`).join('')}</div></div>
+    ${exNote}`;
 
   /* tabla: cierre de cada mes hasta el horizonte */
   const rows = [];
@@ -5365,20 +5369,21 @@ function repExtrapolacion() {
     const cell = (k) => exMode === 'lin' || Math.round(p[k]) === Math.round(p[k + '_hi']) ? repNum(Math.round(p[k])) : exMode === 'pct' ? repNum(Math.round(p[k + '_hi'])) : `${repNum(Math.round(p[k]))} – ${repNum(Math.round(p[k + '_hi']))}`;
     rows.push(`<tr><td><b>${esc(exLbl(d))}</b><div class="hint">en ${m} ${m === 1 ? 'mes' : 'meses'}</div></td><td>${cell('registered')}</td><td><b>${cell('active')}</b></td></tr>`);
   }
-  const leg = exMode === 'both' ? `<div class="gr-leg"><span><i style="background:var(--muted)"></i>Real</span><span>- - - Prudente (lineal)</span><span>· · · Optimista (ritmo en aumento)</span><span><i style="background:var(--terracota-claro);opacity:.5"></i>Rango posible</span></div>` : `<div class="gr-leg"><span><i style="background:var(--muted)"></i>Real</span><span>- - - ${exMode === 'lin' ? 'Prudente (lineal)' : 'Optimista (ritmo en aumento)'}</span></div>`;
+  const leg = exMode === 'both' ? `<div class="gr-leg"><span><i style="background:var(--muted)"></i>Real</span><span>- - - Ritmo constante</span><span>· · · Ritmo en aumento</span><span><i style="background:var(--terracota-claro);opacity:.5"></i>Entre los dos</span></div>` : `<div class="gr-leg"><span><i style="background:var(--muted)"></i>Real</span><span>- - - ${exMode === 'lin' ? 'Ritmo constante' : 'Ritmo en aumento'}</span></div>`;
 
   return controls + `<p class="hint rep-per">Toma el ritmo del <b>${esc(exLbl(exFrom))}</b> al <b>${esc(exLbl(exTo))}</b> (${days} días) y lo proyecta hasta el <b>${esc(exLong(horizon))}</b>.</p>
-  <div class="grid g3 rep-grid">
+  <div class="grid g4 rep-grid">
     ${repCard('Usuarios registrados proyectados', val('registered'), sub(nowP.registered))}
     ${repCard('Socios activos proyectados', val('active'), sub(nowP.active))}
-    ${repCard('Ritmo del período base', linTxt(rr.lin).replace(' por día', ' registros/día'), `Registros: ${linTxt(rr.lin)} (${pctTxt(rr)})<br>Socios: ${linTxt(ra.lin)} (${pctTxt(ra)})`)}
+    ${repCard('Registros por día', perDay(rr.lin), 'Promedio del período base')}
+    ${repCard('Socios por día', perDay(ra.lin), 'Promedio del período base')}
   </div>
   <div class="grid g2 rep-two">
     <div class="card" style="margin:0"><h2>Usuarios registrados</h2><p class="hint">Real hasta hoy y proyección.</p>${exChart(realShow, projShow, 'registered', 'var(--terracota)', 'usuarios')}${leg}</div>
     <div class="card" style="margin:0"><h2>Socios con membresía activa</h2><p class="hint">Real hasta hoy y proyección.</p>${exChart(realShow, projShow, 'active', 'var(--ok)', 'socios')}${leg}</div>
   </div>
   <div class="card"><h2>Proyección mes a mes</h2>${repTable(['Fecha', 'Usuarios registrados', 'Socios activos'], rows)}</div>
-  <p class="hint rep-note"><b>Cómo se calcula:</b> se mira cuánto crecieron los registrados y los socios activos en el período base y se supone que ese ritmo sigue igual. <b>Prudente</b> suma todos los días la misma cantidad que en promedio se sumó en el período base. <b>Optimista</b> supone que ese ritmo sigue acelerando como se aceleró dentro del período base (se compara la primera mitad con la segunda), con un tope de +10% por semana; si en el período el ritmo no aceleró, coincide con el prudente. No es un pronóstico: sirve para comparar ritmos ("si seguimos como en noviembre…"). Con pocas semanas de historia, o con períodos que incluyen un lanzamiento o una campaña, el resultado puede quedar muy alto. Los socios incluyen a quienes están en el mes gratis: hasta que pase el primer cobro (16/12/2026), la proyección de socios puede quedar inflada. El día de hoy no se usa como base porque todavía está en curso. Usa los mismos datos que Crecimiento (hasta 180 días hacia atrás). Actualizado ${fmtDT(c.at)}.</p>`;
+  <p class="hint rep-note"><b>Cómo se calcula:</b> se mira cuánto crecieron los registrados y los socios activos en el período base y se supone que ese ritmo sigue igual. El método elegido se explica arriba, debajo de los filtros. No es un pronóstico: sirve para comparar ritmos ("si seguimos como en noviembre…"). Con pocas semanas de historia, o con períodos que incluyen un lanzamiento o una campaña, el resultado puede quedar muy alto. Los socios incluyen a quienes están en el mes gratis: hasta que pase el primer cobro (16/12/2026), la proyección de socios puede quedar inflada. El día de hoy no se usa como base porque todavía está en curso. Usa los mismos datos que Crecimiento (hasta 180 días hacia atrás). Actualizado ${fmtDT(c.at)}.</p>`;
 }
 
 document.addEventListener('click', (e) => {
