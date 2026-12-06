@@ -4355,7 +4355,7 @@ document.addEventListener('click', async (e) => {
 function liveReportes() {
   const cur = REP_MENU.find((m) => m[0] === repView) || REP_MENU[0];
   const menu = `<div class="rep-menu" role="tablist" aria-label="Reportes">${REP_MENU.map(([k, t, d, ok]) => `<button class="rep-btn ${repView === k ? 'on' : ''} ${ok ? '' : 'soon'}" ${ok ? `data-repv="${k}"` : 'disabled aria-disabled="true"'} role="tab" aria-selected="${repView === k}"><b>${t}</b><span>${d}</span>${ok ? '' : '<em>Próximamente</em>'}</button>`).join('')}</div>`;
-  const V = { red: repRed, crecimiento: repCrecimiento, bienvenida: repBienvenida, ranking: repRanking, ficha: repFicha, socios: repSocios, membresias: repMembresias, barrios: repBarrios, alertas: repAlertas };
+  const V = { red: repRed, crecimiento: repCrecimiento, extrapolacion: (typeof repExtrapolacion === 'function' ? repExtrapolacion : null), bienvenida: repBienvenida, ranking: repRanking, ficha: repFicha, socios: repSocios, membresias: repMembresias, barrios: repBarrios, alertas: repAlertas };
   const body = V[repView] ? V[repView]() : '';
   return `<div class="top"><div><h1>Reportes</h1><p class="muted">Elegí qué querés explorar.</p></div></div>${menu}<h2 class="rep-h">${cur[1]}</h2>${body}`;
 }
@@ -5233,6 +5233,164 @@ document.addEventListener('click', async (e) => {
   if (!r.ok) { render(); toast(/FEATURE_OFF/.test(r.error || '') ? 'Esta opción todavía no está disponible.' : /MENU_EMPTY/.test(r.error || '') ? 'Elegí al menos un café.' : /OTHER_EMPTY/.test(r.error || '') ? 'Escribí qué otro café ofrecés.' : (r.error || 'No pudimos guardar. Probá de nuevo.')); return; }
   CM.saved = (r.data && r.data.items) || st.items; CM.sel = null; CM.other = null; render();
   toast('Listo: guardamos los cafés que ofrecés en el canje.');
+});
+
+</script>
+<script>
+/* ===== Reportes → Extrapolación =====
+   Proyecta registrados y socios activos a futuro a partir de un período base elegido.
+   Usa los mismos datos que "Crecimiento" (RPC admin_report_growth, por día, hasta 180 días). No escribe nada.
+   Dos escenarios: "Prudente" (repite el promedio diario de nuevos del período base)
+   y "Optimista" (ese ritmo sigue acelerando como en el período base, con tope de +10% por semana). */
+let exFrom = '', exTo = '', exMonths = 3, exMode = 'both';
+const EX_KEY = 'extrapolacion|day|180';
+api.adminReportGrowthDaily = () => api._rpc('admin_report_growth', { p_grain: 'day', p_periods: 180 });
+REP_RPC.extrapolacion = 'adminReportGrowthDaily';
+(function () { const i = REP_MENU.findIndex((m) => m[0] === 'crecimiento'); REP_MENU.splice(i + 1, 0, ['extrapolacion', 'Extrapolación', 'Elegís un período y proyecta cuántos registrados y socios habría en 1, 3, 6 o 12 meses si se mantiene ese ritmo.', true]); })();
+
+const exD = (s) => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const exS = (dt) => dt.toISOString().slice(0, 10);
+const exAdd = (s, n) => { const x = exD(s); x.setUTCDate(x.getUTCDate() + n); return exS(x); };
+const exAddM = (s, n) => { const x = exD(s), d = x.getUTCDate(); x.setUTCDate(1); x.setUTCMonth(x.getUTCMonth() + n); const last = new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate(); x.setUTCDate(Math.min(d, last)); return exS(x); };
+const exDiff = (a, b) => Math.round((exD(b) - exD(a)) / 86400000);
+const exLbl = (s) => { const d = String(s).split('-'); return d[2] + '/' + d[1] + '/' + d[0].slice(2); };
+const exLong = (s) => { const d = String(s).split('-'); return +d[2] + ' de ' + ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][+d[1] - 1] + ' de ' + d[0]; };
+
+/* Ritmo del período base para una serie acumulada.
+   lin: promedio de nuevos por día. acc: cuánto se aceleró ese ritmo (comparando la primera y la segunda mitad
+   del período), en % por semana, con piso 0 (el optimista nunca supone que se frena) y tope EX_CAP. */
+const EX_CAP = 0.10;
+function exRate(at, from, to, k) {
+  const days = exDiff(from, to) + 1;
+  const v = (d) => at(d)[k];
+  const lin = (v(to) - v(exAdd(from, -1))) / days;
+  let acc = 0, raw = null;
+  if (days >= 6) {
+    const h = Math.floor(days / 2), mid = exAdd(from, h - 1);
+    const f1 = (v(mid) - v(exAdd(from, -1))) / h, f2 = (v(to) - v(mid)) / (days - h);
+    if (f1 > 0 && f2 > 0) { raw = Math.pow(f2 / f1, 7 / h) - 1; acc = Math.min(EX_CAP, Math.max(0, raw)); }
+    else if (f1 <= 0 && f2 > 0) { raw = Infinity; acc = EX_CAP; }
+  }
+  return { lin, acc, raw };
+}
+/* acumulado proyectado a t días: prudente = ritmo fijo; optimista = el ritmo crece acc% por semana */
+function exProj(now, r, t, mode) {
+  if (mode !== 'pct' || r.acc <= 0 || r.lin <= 0) return Math.max(0, now + r.lin * t);
+  const q = Math.pow(1 + r.acc, 1 / 7);
+  return Math.max(0, now + r.lin * q * (Math.pow(q, t) - 1) / (q - 1));
+}
+
+/* gráfico: real (línea llena) + proyecciones (punteadas) */
+function exChart(real, proj, key, color, unit) {
+  const W = 680, H = 240, L = 46, R = 70, T = 22, B = 30;
+  const all = real.concat(proj);
+  const n = all.length;
+  const vals = all.map((x) => Math.max(x[key] || 0, x[key + '_hi'] || 0));
+  const top = grNice(Math.max(...vals));
+  const X = (i) => L + (n > 1 ? (i * (W - L - R)) / (n - 1) : 0);
+  const Y = (v) => T + (H - T - B) * (1 - v / top);
+  const grid = [0, 1, 2, 3, 4].map((k) => { const v = (top * k) / 4, y = Y(v).toFixed(1); return `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L - 8}" y="${+y + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${repNum(Math.round(v))}</text>`; }).join('');
+  const r0 = real.length - 1;
+  const realPts = real.map((x, i) => `${X(i).toFixed(1)},${Y(x[key]).toFixed(1)}`).join(' ');
+  const line = (k, dash, op) => { const pts = [`${X(r0).toFixed(1)},${Y(real[r0][key]).toFixed(1)}`].concat(proj.map((x, j) => `${X(r0 + 1 + j).toFixed(1)},${Y(x[k]).toFixed(1)}`)); return `<polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="2.2" stroke-dasharray="${dash}" opacity="${op}" stroke-linejoin="round"/>`; };
+  let band = '';
+  if (exMode === 'both' && proj.length) {
+    const up = proj.map((x, j) => `${X(r0 + 1 + j).toFixed(1)},${Y(x[key + '_hi']).toFixed(1)}`), dn = proj.map((x, j) => `${X(r0 + 1 + j).toFixed(1)},${Y(x[key]).toFixed(1)}`).reverse();
+    band = `<polygon points="${X(r0).toFixed(1)},${Y(real[r0][key]).toFixed(1)} ${up.join(' ')} ${dn.join(' ')}" fill="${color}" opacity=".12"/>`;
+  }
+  const lines = exMode === 'lin' ? line(key, '6 5', 1) : exMode === 'pct' ? line(key + '_hi', '6 5', 1) : line(key, '6 5', 1) + line(key + '_hi', '2 4', 1);
+  const every = Math.max(1, Math.ceil(n / 7));
+  const xl = all.map((x, i) => ((i % every === 0 && (n - 1 - i) >= every / 2 && Math.abs(i - r0) >= every / 2) || i === n - 1 || i === r0) ? `<text x="${X(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--muted)" ${i === r0 ? 'font-weight="700"' : ''}>${i === r0 ? 'Hoy' : esc(repDate(x.d))}</text>` : '').join('');
+  const today = `<line x1="${X(r0).toFixed(1)}" x2="${X(r0).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-dasharray="2 3" opacity=".6"/>`;
+  const end = proj[proj.length - 1] || real[r0];
+  const endLbl = (v, dy) => `<text x="${(W - R + 6).toFixed(1)}" y="${(Y(v) + 4 + dy).toFixed(1)}" font-size="12" font-weight="700" fill="${color}">${repNum(Math.round(v))}</text>`;
+  const ends = proj.length ? (exMode === 'lin' ? endLbl(end[key], 0) : exMode === 'pct' ? endLbl(end[key + '_hi'], 0) : endLbl(end[key + '_hi'], Math.abs(Y(end[key + '_hi']) - Y(end[key])) < 16 ? -7 : 0) + endLbl(end[key], Math.abs(Y(end[key + '_hi']) - Y(end[key])) < 16 ? 9 : 0)) : '';
+  return `<svg class="gr-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Proyección de ${unit}">${grid}${band}${today}<polyline points="${realPts}" fill="none" stroke="${color}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>${lines}<circle cx="${X(r0).toFixed(1)}" cy="${Y(real[r0][key]).toFixed(1)}" r="4.5" fill="${color}"/>${ends}${xl}</svg>`;
+}
+
+function repExtrapolacion() {
+  const c = REP.cache[EX_KEY];
+  if (!REP.loading[EX_KEY] && !c) {
+    REP.loading[EX_KEY] = true; REP.error[EX_KEY] = null;
+    api.adminReportGrowthDaily().then((r) => {
+      REP.loading[EX_KEY] = false;
+      if (r && r.ok) REP.cache[EX_KEY] = { data: r.data, at: Date.now() }; else REP.error[EX_KEY] = (r && r.error) || 'No se pudo cargar el reporte.';
+      if (view === 'admin' && aview === 'reportes') render();
+    }).catch(() => { REP.loading[EX_KEY] = false; REP.error[EX_KEY] = 'No se pudo cargar el reporte.'; if (view === 'admin' && aview === 'reportes') render(); });
+  }
+  if (REP.error[EX_KEY] && !c) return `<div class="card"><p class="muted">${esc(REP.error[EX_KEY])}</p></div>`;
+  if (!c) return '<div class="card"><p class="muted">Cargando el reporte…</p></div>';
+
+  const R = c.data, S = (R.series || []).map((x) => ({ d: String(x.start).slice(0, 10), registered: +x.registered || 0, active: +x.active || 0 }));
+  if (S.length < 3) return repOk('Todavía hay pocos datos', 'Con algunos días más de registros vas a poder proyectar el crecimiento.');
+  const today = String(R.today || S[S.length - 1].d).slice(0, 10);
+  const firstUser = R.first_user ? String(R.first_user).slice(0, 10) : S[0].d;
+  const minD = S[0].d > firstUser ? S[0].d : firstUser;
+  const yest = exAdd(today, -1);
+  if (!exTo || exTo > yest || exTo < minD) exTo = yest;
+  if (exFrom && exFrom < minD) exFrom = minD;
+  if (!exFrom || exFrom >= exTo) exFrom = exAdd(exTo, -13) < minD ? minD : exAdd(exTo, -13);
+  const days = exDiff(exFrom, exTo) + 1;
+  const at = (d) => { const p = S.find((x) => x.d === d); return p || (d < S[0].d ? { d, registered: 0, active: 0 } : S[S.length - 1]); };
+  const nowP = at(today);
+  const rr = exRate(at, exFrom, exTo, 'registered'), ra = exRate(at, exFrom, exTo, 'active');
+  const horizon = exAddM(today, exMonths), H = exDiff(today, horizon);
+
+  /* proyección día a día (para el gráfico) y puntos de cierre de cada mes (para la tabla) */
+  const proj = [];
+  for (let t = 1; t <= H; t++) {
+    proj.push({ d: exAdd(today, t), registered: exProj(nowP.registered, rr, t, 'lin'), registered_hi: exProj(nowP.registered, rr, t, 'pct'), active: exProj(nowP.active, ra, t, 'lin'), active_hi: exProj(nowP.active, ra, t, 'pct') });
+  }
+  const realShow = S.filter((x) => x.d >= exAdd(exFrom, -Math.min(14, days)) && x.d <= today);
+  const step = Math.max(1, Math.ceil(proj.length / 120));
+  const projShow = proj.filter((x, i) => i % step === step - 1 || i === proj.length - 1);
+  const end = proj[proj.length - 1];
+  const pctTxt = (r) => r.raw == null || r.raw <= 0 ? 'sin aceleración' : r.raw === Infinity || r.raw > EX_CAP ? 'acelera, tope +' + Math.round(EX_CAP * 100) + '% por semana' : 'acelera +' + (r.raw * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + '% por semana';
+  const linTxt = (v) => (v >= 0 ? '+' : '−') + Math.abs(v).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' por día';
+  const val = (k) => exMode === 'lin' || Math.round(end[k]) === Math.round(end[k + '_hi']) ? repNum(Math.round(end[k])) : exMode === 'pct' ? repNum(Math.round(end[k + '_hi'])) : `${repNum(Math.round(end[k]))} <span class="muted" style="font-weight:600">a</span> ${repNum(Math.round(end[k + '_hi']))}`;
+  const sub = (now) => `Hoy: <b>${repNum(now)}</b> · al ${esc(exLbl(horizon))}`;
+
+  const quick = [[7, '7 días'], [14, '14 días'], [30, '30 días'], ['all', 'Desde el inicio']];
+  const isQ = (q) => exTo === yest && (q === 'all' ? exFrom === minD : exFrom === (exAdd(yest, -(q - 1)) < minD ? minD : exAdd(yest, -(q - 1))));
+  const controls = `<div class="rep-ctl"><span class="hint" style="margin:0">Período base:</span><div class="chips" role="group" aria-label="Período base">${quick.map(([q, l]) => `<button class="chip ${isQ(q) ? 'on' : ''}" data-exq="${q}" aria-pressed="${isQ(q)}">${q === 'all' ? l : 'Últimos ' + l}</button>`).join('')}</div>
+    <span class="rng"><label class="hint" style="margin:0">Desde <input type="date" data-exfrom value="${exFrom}" min="${minD}" max="${exAdd(exTo, -1)}"></label><label class="hint" style="margin:0">Hasta <input type="date" data-exto value="${exTo}" min="${exAdd(exFrom, 1)}" max="${yest}"></label></span></div>
+    <div class="rep-ctl"><span class="hint" style="margin:0">Proyectar a:</span><div class="chips" role="group" aria-label="Horizonte">${[1, 3, 6, 12].map((m) => `<button class="chip ${exMonths === m ? 'on' : ''}" data-exm="${m}" aria-pressed="${exMonths === m}">${m} ${m === 1 ? 'mes' : 'meses'}</button>`).join('')}</div>
+    <div class="chips" role="group" aria-label="Escenario">${[['both', 'Rango'], ['lin', 'Prudente'], ['pct', 'Optimista']].map(([k, l]) => `<button class="chip ${exMode === k ? 'on' : ''}" data-exmode="${k}" aria-pressed="${exMode === k}">${l}</button>`).join('')}</div>
+    <button class="btn sm sec" data-exreload>Actualizar</button></div>`;
+
+  /* tabla: cierre de cada mes hasta el horizonte */
+  const rows = [];
+  for (let m = 1; m <= exMonths; m++) {
+    const d = exAddM(today, m), t = exDiff(today, d), p = proj[t - 1];
+    const cell = (k) => exMode === 'lin' || Math.round(p[k]) === Math.round(p[k + '_hi']) ? repNum(Math.round(p[k])) : exMode === 'pct' ? repNum(Math.round(p[k + '_hi'])) : `${repNum(Math.round(p[k]))} – ${repNum(Math.round(p[k + '_hi']))}`;
+    rows.push(`<tr><td><b>${esc(exLbl(d))}</b><div class="hint">en ${m} ${m === 1 ? 'mes' : 'meses'}</div></td><td>${cell('registered')}</td><td><b>${cell('active')}</b></td></tr>`);
+  }
+  const leg = exMode === 'both' ? `<div class="gr-leg"><span><i style="background:var(--muted)"></i>Real</span><span>- - - Prudente (lineal)</span><span>· · · Optimista (ritmo en aumento)</span><span><i style="background:var(--terracota-claro);opacity:.5"></i>Rango posible</span></div>` : `<div class="gr-leg"><span><i style="background:var(--muted)"></i>Real</span><span>- - - ${exMode === 'lin' ? 'Prudente (lineal)' : 'Optimista (ritmo en aumento)'}</span></div>`;
+
+  return controls + `<p class="hint rep-per">Toma el ritmo del <b>${esc(exLbl(exFrom))}</b> al <b>${esc(exLbl(exTo))}</b> (${days} días) y lo proyecta hasta el <b>${esc(exLong(horizon))}</b>.</p>
+  <div class="grid g3 rep-grid">
+    ${repCard('Usuarios registrados proyectados', val('registered'), sub(nowP.registered))}
+    ${repCard('Socios activos proyectados', val('active'), sub(nowP.active))}
+    ${repCard('Ritmo del período base', linTxt(rr.lin).replace(' por día', ' registros/día'), `Registros: ${linTxt(rr.lin)} (${pctTxt(rr)})<br>Socios: ${linTxt(ra.lin)} (${pctTxt(ra)})`)}
+  </div>
+  <div class="grid g2 rep-two">
+    <div class="card" style="margin:0"><h2>Usuarios registrados</h2><p class="hint">Real hasta hoy y proyección.</p>${exChart(realShow, projShow, 'registered', 'var(--terracota)', 'usuarios')}${leg}</div>
+    <div class="card" style="margin:0"><h2>Socios con membresía activa</h2><p class="hint">Real hasta hoy y proyección.</p>${exChart(realShow, projShow, 'active', 'var(--ok)', 'socios')}${leg}</div>
+  </div>
+  <div class="card"><h2>Proyección mes a mes</h2>${repTable(['Fecha', 'Usuarios registrados', 'Socios activos'], rows)}</div>
+  <p class="hint rep-note"><b>Cómo se calcula:</b> se mira cuánto crecieron los registrados y los socios activos en el período base y se supone que ese ritmo sigue igual. <b>Prudente</b> suma todos los días la misma cantidad que en promedio se sumó en el período base. <b>Optimista</b> supone que ese ritmo sigue acelerando como se aceleró dentro del período base (se compara la primera mitad con la segunda), con un tope de +10% por semana; si en el período el ritmo no aceleró, coincide con el prudente. No es un pronóstico: sirve para comparar ritmos ("si seguimos como en noviembre…"). Con pocas semanas de historia, o con períodos que incluyen un lanzamiento o una campaña, el resultado puede quedar muy alto. Los socios incluyen a quienes están en el mes gratis: hasta que pase el primer cobro (16/12/2026), la proyección de socios puede quedar inflada. El día de hoy no se usa como base porque todavía está en curso. Usa los mismos datos que Crecimiento (hasta 180 días hacia atrás). Actualizado ${fmtDT(c.at)}.</p>`;
+}
+
+document.addEventListener('click', (e) => {
+  const q = e.target.closest('[data-exq]');
+  if (q) { const v = q.dataset.exq, c = REP.cache[EX_KEY], R = c && c.data; const t = String((R && R.today) || '').slice(0, 10); exTo = t ? exAdd(t, -1) : ''; exFrom = v === 'all' ? '0000-00-00' : (exTo ? exAdd(exTo, -(+v - 1)) : ''); render(); return; }
+  const m = e.target.closest('[data-exm]'); if (m) { exMonths = +m.dataset.exm; render(); return; }
+  const md = e.target.closest('[data-exmode]'); if (md) { exMode = md.dataset.exmode; render(); return; }
+  const rl = e.target.closest('[data-exreload]'); if (rl) { delete REP.cache[EX_KEY]; render(); }
+});
+document.addEventListener('change', (e) => {
+  if (e.target && e.target.matches && e.target.matches('[data-exfrom]') && e.target.value) { exFrom = e.target.value; render(); }
+  if (e.target && e.target.matches && e.target.matches('[data-exto]') && e.target.value) { exTo = e.target.value; render(); }
 });
 
 </script>
