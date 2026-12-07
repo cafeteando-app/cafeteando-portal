@@ -765,7 +765,22 @@ table{font-size:13px}
 .legaltxt p,.legaltxt li{text-align:justify;text-align-last:left;hyphens:manual}
 
 /* Visor de imágenes del admin: la foto se adapta al recuadro y los botones quedan siempre visibles */
-.lbimg{aspect-ratio:auto;height:min(62vh,560px)}
+.lb-wrap{position:fixed;inset:0;background:#120c09e6;z-index:90;display:grid;place-items:center;padding:16px}
+.lb-card{width:min(1000px,100%);height:min(92vh,860px);margin:0;display:flex;flex-direction:column;gap:12px;overflow:hidden;padding:16px}
+.lb-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex:none}
+.lb-head h2{margin:0;font-size:18px}.lb-head small{font-weight:400;margin-left:6px}
+.lb-acts{display:flex;gap:8px}
+.lb-stage{position:relative;flex:1;min-height:0;border-radius:14px;background:#f2eee6;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.lb-stage>img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block}
+.lb-stage .lbimg{aspect-ratio:auto;width:100%;height:100%;border-radius:0}
+.lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:#ffffffe6;color:#3b2a20;font-size:28px;line-height:1;cursor:pointer;box-shadow:0 2px 10px #0003;display:grid;place-items:center;padding:0 0 3px}
+.lb-nav.prev{left:10px}.lb-nav.next{right:10px}
+.lb-nav:hover:not([disabled]){background:#fff}.lb-nav[disabled]{opacity:.25;cursor:default}
+.lb-thumbs{display:flex;gap:8px;flex:none;overflow-x:auto;padding:2px}
+.lb-th{flex:none;width:64px;height:64px;border-radius:10px;border:2px solid transparent;padding:0;overflow:hidden;background:#d9b99f;cursor:pointer;opacity:.6;display:grid;place-items:center;color:#fff;font-weight:800}
+.lb-th img{width:100%;height:100%;object-fit:cover;display:block}
+.lb-th.on{border-color:#a96649;opacity:1}.lb-th:hover{opacity:1}
+@media (max-width:600px){.lb-wrap{padding:8px}.lb-card{height:94vh;padding:12px}.lb-th{width:52px;height:52px}.lb-nav{width:38px;height:38px}}
 
 /* Texto de las condiciones del servicio justificado */
 [style*="white-space:pre-wrap"]{text-align:left}
@@ -2675,10 +2690,20 @@ function adminDet(r){const pub=r.s==='aprobado'||r.s==='suspendido';const P=Obje
  ${typeof accDocsCard==='function'?accDocsCard(r):''}<div class="card"><h2>Historial de cambios</h2><ul class="log">${api.live?liveHistoryHtml(r):`${(r.log||[]).map(x=>`<li>${x.d} · ${esc(x.t)}</li>`).join('')}<li>${r.f} · Comercio envió la adhesión</li>${r.revBy&&r.revAt?`<li>${accFmt(r.revAt)} · ${esc(r.s==='aprobado'?'Aprobó':(r.s==='correccion'?'Pidió correcciones':(r.s==='rechazado'?'Rechazó':'Revisó')))}: ${esc(r.revBy)}${r.revNote?' · «'+esc(r.revNote)+'»':''}</li>`:''}${r.acctAt?`<li>${accFmt(r.acctAt)} · Cuenta creada</li>`:(api.live?'':'<li>12/10 · Cuenta creada</li>')}${r.acc?`<li>${accFmt(r.acc.accepted_at)} · Firmó las condiciones (versión ${esc(r.acc.version)})${r.acc.signer_name?' · '+esc(r.acc.signer_name)+(r.acc.signer_role?', '+esc(r.acc.signer_role):''):''}</li>`:(api.live&&r.s==='aprobado'?'<li><b>Aprobado · falta la firma del local</b> (todavía no está activo)</li>':'')})`}</ul></div></div></div>`}
 function accFmt(d){const x=new Date(d),z=n=>String(n).padStart(2,'0');return z(x.getDate())+'/'+z(x.getMonth()+1)+'/'+x.getFullYear()+' '+z(x.getHours())+':'+z(x.getMinutes())}
 function adminImgs(r){if(api.live){const a=[];if(r.logoUrl)a.push(['Logo',r.n[0],r.logoUrl]);(r.photoUrls||[]).forEach((u,i)=>a.push(['Foto '+(i+1),String(i+1),u]));return a.length?a:[['Sin imágenes','—',null]]}return [['Logo',r.n[0]],['Foto 1','1'],['Foto 2','2'],['Foto 3','3']]}
-function lightbox(r,i){const imgs=adminImgs(r);const m=document.createElement('div');m.style.cssText='position:fixed;inset:0;background:#000000cc;z-index:90;display:grid;place-items:center;padding:16px';
- const draw=()=>{m.innerHTML=`<div class="card" style="max-width:760px;width:100%;margin:0;max-height:94vh;overflow:auto" role="dialog" aria-modal="true"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px"><h2>${imgs[i][0]} <small class="muted" style="font-weight:400">(${i+1} de ${imgs.length})</small></h2><button class="btn sec sm" id="lc">Cerrar</button></div><div class="lbimg" role="img" aria-label="${imgs[i][0]}" ${imgs[i][2]?'style="background:#f2eee6"':''}>${imgs[i][2]?`<img alt="" src="${esc(imgs[i][2])}" style="width:100%;height:100%;object-fit:contain;border-radius:14px">`:`<span>${imgs[i][1]}</span>`}</div><div style="display:flex;justify-content:space-between;gap:8px;margin-top:12px"><button class="btn sec sm" id="lp" ${i===0?'disabled':''}>← Anterior</button><button class="btn sec sm" id="ld">Descargar</button><button class="btn sec sm" id="ln" ${i===imgs.length-1?'disabled':''}>Siguiente →</button></div></div>`;
-  m.querySelector('#lc').onclick=()=>m.remove();m.querySelector('#lp').onclick=()=>{i--;draw();m.querySelector('#ln').focus()};m.querySelector('#ln').onclick=()=>{i++;draw();m.querySelector('#lp').focus()};m.querySelector('#ld').onclick=()=>{if(imgs[i][2])window.open(imgs[i][2],'_blank','noopener');else toast('Descargando imagen (simulado)')}};
- draw();document.body.append(m);mountModal(m)}
+function lightbox(r,i){const imgs=adminImgs(r);const m=document.createElement('div');m.className='lb-wrap';
+ const nm=()=>(r.n||'local').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase();
+ const dl=async()=>{const u=imgs[i][2];if(!u){toast('Descargando imagen (simulado)');return}
+  try{const res=await fetch(u);if(!res.ok)throw 0;const bl=await res.blob();const ext=((bl.type||'').split('/')[1]||'jpg').replace('jpeg','jpg');const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=nm()+'-'+imgs[i][0].toLowerCase().replace(/\s+/g,'-')+'.'+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(x){window.open(u,'_blank','noopener')}};
+ const go=d=>{const j=i+d;if(j<0||j>=imgs.length)return;i=j;draw()};
+ const draw=()=>{const im=imgs[i],multi=imgs.length>1;m.innerHTML=`<div class="card lb-card" role="dialog" aria-modal="true"><div class="lb-head"><h2>${im[0]} <small class="muted">${multi?(i+1)+' de '+imgs.length:''}</small></h2><span class="lb-acts"><button class="btn sec sm" id="ld">Descargar</button><button class="btn sec sm" id="lc" aria-label="Cerrar">Cerrar</button></span></div>
+ <div class="lb-stage">${im[2]?`<img alt="${esc(im[0])}" src="${esc(im[2])}">`:`<div class="lbimg" role="img" aria-label="${im[0]}"><span>${im[1]}</span></div>`}${multi?`<button class="lb-nav prev" id="lp" aria-label="Anterior" ${i===0?'disabled':''}>‹</button><button class="lb-nav next" id="ln" aria-label="Siguiente" ${i===imgs.length-1?'disabled':''}>›</button>`:''}</div>
+ ${multi?`<div class="lb-thumbs">${imgs.map((x,k)=>`<button class="lb-th${k===i?' on':''}" data-k="${k}" aria-label="${esc(x[0])}" ${k===i?'aria-current="true"':''}>${x[2]?`<img alt="" src="${esc(x[2])}">`:`<span>${x[1]}</span>`}</button>`).join('')}</div>`:''}</div>`;
+  m.querySelector('#lc').onclick=()=>m.remove();m.querySelector('#ld').onclick=dl;
+  const p=m.querySelector('#lp'),n=m.querySelector('#ln');if(p)p.onclick=()=>{go(-1);(m.querySelector('#lp:not([disabled])')||m.querySelector('#ln')).focus()};if(n)n.onclick=()=>{go(1);(m.querySelector('#ln:not([disabled])')||m.querySelector('#lp')).focus()};
+  m.querySelectorAll('.lb-th').forEach(t=>t.onclick=()=>{i=+t.dataset.k;draw();m.querySelector('.lb-th.on').focus()})};
+ m.addEventListener('click',e=>{if(e.target===m)m.remove()});
+ m.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();go(-1)}else if(e.key==='ArrowRight'){e.preventDefault();go(1)}});
+ draw();document.body.append(m);mountModal(m);const f=m.querySelector('#ln:not([disabled])')||m.querySelector('#lc');f&&f.focus()}
 function editModal(r){const m=document.createElement('div');m.style.cssText='position:fixed;inset:0;background:#2b1d1699;z-index:90;display:grid;place-items:center;padding:16px';
  const f=(id,l,v,rules,extra)=>{return `<div class="field"><label for="${id}">${l}${rules.includes('req')?' <span class="req" aria-hidden="true">*</span><span class="sr"> (obligatorio)</span>':''}</label>${extra==='ta'?`<textarea id="${id}" rows="3" maxlength="200" data-rules="${rules}">${esc(v)}</textarea>`:`<input id="${id}" data-rules="${rules}" value="${esc(v)}" ${extra==='num'?'type="number" min="4"':''}>`}<div class="ferr" id="err-${id}" role="alert"></div></div>`};
  m.innerHTML=`<div class="card" style="max-width:520px;width:100%;margin:0;max-height:90vh;overflow:auto"><h2>Editar datos de ${r.n}</h2><p class="muted" style="margin:6px 0 14px">Los cambios se publican en la app al instante y quedan registrados con tu nombre.</p>${f('ed_n','Nombre del local',r.n,'req')}${f('ed_tit','Persona de contacto',r.tit,'req')}${f('ed_tel','Teléfono o WhatsApp',r.tel,'req,phone')}${f('ed_dir','Dirección',r.dir,'req')}${f('ed_cupo','Cupo diario (mínimo '+minFor(r)+')',r.cupo,'req','num')}${f('ed_desc','Descripción (opcional, máx. 200)',r.desc||'','max200','ta')}<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sec" id="ec">Cancelar</button><button class="btn" id="ek">Guardar cambios</button></div></div>`;
