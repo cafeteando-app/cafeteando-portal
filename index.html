@@ -5454,5 +5454,149 @@ document.addEventListener('change', (e) => {
 });
 
 </script>
+<script>
+/* ===== Admin: códigos de prueba gratis por canal =====
+   La persona carga un código en la app (Perfil → Ver plan → "¿Tenés un código?") y obtiene N días
+   de acceso sin pasar por Mercado Pago. Acá se crean, se pausan y se ven los resultados por código.
+   Funciones de Supabase: admin_trial_codes, admin_trial_code_users, admin_save_trial_code,
+   admin_set_trial_code_active (ver supabase_sql/20261207_codigos_prueba.sql). */
+const COD_CANAL = { alianza: 'Alianza', influencer: 'Influencer', cafeteria: 'Cafetería', mail: 'Mail', otro: 'Otro' };
+const COD_ESTADO = { active: ['Activo', 'b-aprobado'], paused: ['Pausado', 'b-pendiente'], expired: ['Vencido', 'b-borrador'], full: ['Sin cupo', 'b-borrador'] };
+const COD_USR_EST = { en_prueba: 'En prueba', suscripto: 'Se suscribió', cancelo: 'Se suscribió y canceló', pago_pendiente: 'Pago pendiente', termino: 'Terminó sin suscribirse', borrado: 'Cuenta borrada' };
+let COD = { data: null, at: 0, loading: false, error: '', open: '', users: {}, edit: null };
+
+function codLoad(force) {
+  if (!api.live || COD.loading) return;
+  if (!force && COD.data && Date.now() - COD.at < 60000) return;
+  COD.loading = true;
+  api._rpc('admin_trial_codes').then((r) => {
+    COD.loading = false; COD.at = Date.now();
+    if (r.ok) { COD.data = r.data || {}; COD.error = ''; } else { COD.error = r.error || 'No pudimos cargar los códigos.'; }
+    if (view === 'admin' && aview === 'codigos') render();
+  });
+}
+
+function codFecha(d) { if (!d) return ''; try { return new Date(d).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }); } catch (e) { return ''; } }
+/* Fecha de vencimiento a mostrar: el último día en que vale (se guarda como 00:00 del día siguiente). */
+function codUltimoDia(d) { if (!d) return null; const x = new Date(new Date(d).getTime() - 60000); return x; }
+function codIso(x) { if (!x) return ''; const p = (n) => String(n).padStart(2, '0'); return x.getFullYear() + '-' + p(x.getMonth() + 1) + '-' + p(x.getDate()); }
+function codPct(a, b) { return b ? Math.round((a / b) * 100) + '%' : '—'; }
+
+function codForm() {
+  const e = COD.edit || {};
+  const nuevo = !e.code;
+  const opt = (v, l) => `<option value="${v}" ${(e.channel || 'alianza') === v ? 'selected' : ''}>${l}</option>`;
+  return `<div class="card" id="codform"><h2>${nuevo ? 'Crear código' : 'Editar ' + esc(e.code)}</h2>
+  <p class="muted" style="margin:4px 0 12px">${nuevo ? 'Solo letras y números, sin espacios (4 a 20). Ej: PASITO30, JUANICAFE.' : 'Cambiar los días no afecta a quienes ya activaron este código.'}</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+    <div class="field" style="margin:0;min-width:170px"><label for="cd_code">Código</label><input id="cd_code" maxlength="20" placeholder="PASITO30" value="${esc(e.code || '')}" ${nuevo ? '' : 'disabled'} style="text-transform:uppercase;letter-spacing:1px;font-weight:700"></div>
+    <div class="field" style="margin:0"><label for="cd_ch">Canal</label><select id="cd_ch">${opt('alianza', 'Alianza')}${opt('influencer', 'Influencer')}${opt('cafeteria', 'Cafetería')}${opt('mail', 'Mail')}${opt('otro', 'Otro')}</select></div>
+    <div class="field" style="margin:0;min-width:170px"><label for="cd_lb">Nombre (para vos)</label><input id="cd_lb" maxlength="60" placeholder="Ej: PASITO, Juani" value="${esc(e.label || '')}"></div>
+    <div class="field" style="margin:0;width:110px"><label for="cd_days">Días gratis</label><input id="cd_days" type="number" min="1" max="90" value="${esc(String(e.days || 30))}"></div>
+    <div class="field" style="margin:0;width:130px"><label for="cd_max">Tope de usos</label><input id="cd_max" type="number" min="1" placeholder="Sin tope" value="${e.max_uses ? esc(String(e.max_uses)) : ''}"></div>
+    <div class="field" style="margin:0"><label for="cd_exp">Vale hasta</label><input id="cd_exp" type="date" value="${e.expires_at ? codIso(codUltimoDia(e.expires_at)) : ''}"></div>
+  </div>
+  <div class="field" style="margin:10px 0 0"><label for="cd_notes">Notas (opcional)</label><input id="cd_notes" maxlength="200" placeholder="Ej: acuerdo con PASITO, posteo del 15/12" value="${esc(e.notes || '')}"></div>
+  <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn" data-codsave>${nuevo ? 'Crear código' : 'Guardar cambios'}</button>${nuevo ? '' : '<button class="btn ghost" data-codcancel>Cancelar</button>'}</div>
+  <p class="hint" style="margin-top:8px">"Vale hasta" y "Tope de usos" son opcionales: vacíos, el código no vence y no tiene límite.</p></div>`;
+}
+
+function codUsers(code) {
+  const u = COD.users[code];
+  if (!u) return '<tr class="cod-users"><td colspan="9" class="muted">Cargando…</td></tr>';
+  if (!u.length) return '<tr class="cod-users"><td colspan="9" class="muted">Todavía nadie usó este código.</td></tr>';
+  const f = (s) => s ? s.split('-').reverse().join('/') : '—';
+  return `<tr class="cod-users"><td colspan="9" style="background:var(--bg2,#faf6f2)"><table><tr><th>Persona</th><th>Activó</th><th>Prueba hasta</th><th>Cafés</th><th>Estado</th></tr>${u.map((x) => `<tr><td><b>${esc(x.name)}</b>${x.email ? `<div class="hint">${esc(x.email)}</div>` : ''}</td><td>${f(x.at)}</td><td>${f(x.ends)}</td><td>${esc(String(x.coffees || 0))}</td><td>${esc(COD_USR_EST[x.estado] || x.estado)}</td></tr>`).join('')}</table></td></tr>`;
+}
+
+function liveCodigos() {
+  codLoad(false);
+  const D = COD.data;
+  const head = `<div class="top"><div><h1>Códigos de prueba</h1><p class="muted">Códigos para probar Cafeteando gratis sin pasar por Mercado Pago. La persona lo carga en la app (Perfil → Ver plan → "¿Tenés un código?"). Una prueba por persona y por celular, solo para quien nunca tuvo la membresía. Mercado Pago no cambia: si después se suscribe, recibe igual sus días gratis de MP.</p></div></div>`;
+  if (!D) return head + `<div class="card"><p class="muted">${COD.error ? esc(COD.error) : 'Cargando…'}</p></div>`;
+  const T = D.totals || {}, L = D.codes || [];
+  const off = D.enabled === false ? '<div class="card" style="border-left:4px solid var(--warn)"><b>Los códigos están apagados.</b><p class="muted" style="margin-top:4px">La app no muestra "¿Tenés un código?". Se prende con app_config.trial_codes_enabled = true.</p></div>' : '';
+  const k = kgrid('Resultados', [['Pruebas activadas', T.uses ?? 0, 'Con todos los códigos'], ['En prueba hoy', T.active_now ?? 0, 'Prueba vigente'], ['Cafés canjeados', T.coffees ?? 0, 'Durante la prueba'], ['Se suscribieron', T.converted ?? 0, 'Conversión: ' + codPct(T.converted || 0, T.uses || 0)]]);
+  const rows = L.map((c) => {
+    const st = COD_ESTADO[c.state] || [c.state, 'b-pendiente'];
+    const ult = codUltimoDia(c.expires_at);
+    const abierto = COD.open === c.code;
+    return `<tr><td><b style="letter-spacing:.5px">${esc(c.code)}</b>${c.label ? `<div class="hint">${esc(c.label)}</div>` : ''}${c.notes ? `<div class="hint">${esc(c.notes)}</div>` : ''}</td>
+      <td>${esc(COD_CANAL[c.channel] || c.channel)}</td><td>${esc(String(c.days))} días</td>
+      <td>${esc(String(c.uses))}${c.max_uses ? ' / ' + esc(String(c.max_uses)) : ''}${ult ? `<div class="hint">Vale hasta ${codFecha(ult)}</div>` : ''}</td>
+      <td>${esc(String(c.active_now))}</td><td>${esc(String(c.coffees))}${c.uses ? `<div class="hint">${esc(String(c.used_coffee))} de ${esc(String(c.uses))} canjearon</div>` : ''}</td>
+      <td>${esc(String(c.converted))}<div class="hint">${codPct(c.converted, c.uses)}</div></td>
+      <td><span class="badge ${st[1]}">${st[0]}</span></td>
+      <td style="white-space:nowrap"><button class="btn sm sec" data-codusers="${esc(c.code)}">${abierto ? 'Ocultar' : 'Personas'}</button> <button class="btn sm sec" data-codedit="${esc(c.code)}">Editar</button> <button class="btn sm ${c.active ? 'ghost' : ''}" data-codtog="${esc(c.code)}" data-on="${c.active ? '0' : '1'}">${c.active ? 'Pausar' : 'Reactivar'}</button></td></tr>${abierto ? codUsers(c.code) : ''}`;
+  }).join('');
+  const tabla = `<div class="card"><h2>Códigos</h2>${L.length ? `<div style="overflow-x:auto"><table><tr><th>Código</th><th>Canal</th><th>Prueba</th><th>Usos</th><th>En prueba</th><th>Cafés</th><th>Suscriptos</th><th>Estado</th><th></th></tr>${rows}</table></div>` : '<p class="muted" style="margin-top:8px">Todavía no hay códigos. Creá el primero acá abajo.</p>'}
+  <p class="hint" style="margin-top:10px">"Suscriptos" cuenta a quienes autorizaron la suscripción en Mercado Pago después de activar el código. Pausar un código no corta las pruebas que ya están en curso.</p></div>`;
+  return head + off + k + tabla + codForm();
+}
+
+/* Navegación: nueva sección "Códigos" en el menú del admin. */
+const _adminVCod = adminV;
+adminV = function () {
+  if (!api.live) return _adminVCod();
+  const want = aview === 'codigos';
+  if (want) aview = 'bajas';
+  let h = _adminVCod();
+  if (want) {
+    aview = 'codigos';
+    h = h.replace(' class="on" data-a="bajas" aria-current="page"', ' class="" data-a="bajas" ');
+    const base = liveBajas();
+    const i = h.indexOf(base);
+    if (i >= 0) h = h.slice(0, i) + liveCodigos() + h.slice(i + base.length);
+  }
+  const link = `<a href="#" class="${want ? 'on' : ''}" data-a="codigos" ${want ? 'aria-current="page"' : ''}>Códigos</a>`;
+  return h.replace(/(<a [^>]*data-a="reportes"[^>]*>Reportes<\/a>)/, '$1' + link);
+};
+
+/* Acciones */
+const _liveBindCod = liveBind;
+liveBind = function () {
+  _liveBindCod();
+  if (aview !== 'codigos') return;
+  const $a = (s, f) => document.querySelectorAll(s).forEach(f);
+  const num = (id) => { const v = ($('#' + id).value || '').trim(); return v === '' ? null : parseInt(v, 10); };
+  $a('[data-codsave]', (b) => (b.onclick = async () => {
+    const e = COD.edit || {};
+    const code = (e.code || ($('#cd_code').value || '')).replace(/\s/g, '').toUpperCase();
+    if (!/^[A-Z0-9]{4,20}$/.test(code)) return toast('El código va con letras y números, sin espacios (4 a 20).');
+    const days = num('cd_days');
+    if (!days || days < 1 || days > 90) return toast('Los días gratis van de 1 a 90.');
+    const max = num('cd_max');
+    if (max !== null && max < 1) return toast('El tope de usos tiene que ser 1 o más (o vacío).');
+    const exp = ($('#cd_exp').value || '') || null;
+    if (!e.code && (COD.data && (COD.data.codes || []).some((c) => c.code === code))) return toast('Ya existe un código ' + code + '. Usá "Editar".');
+    b.disabled = true;
+    const x = await api._rpc('admin_save_trial_code', { p_code: code, p_channel: $('#cd_ch').value, p_label: ($('#cd_lb').value || '').trim() || null, p_days: days, p_max_uses: max, p_expires: exp, p_active: e.code ? e.active !== false : true, p_notes: ($('#cd_notes').value || '').trim() || null });
+    b.disabled = false;
+    if (!x.ok) return toast(/INVALID_CODE_FORMAT/.test(x.error || '') ? 'El código va con letras y números, sin espacios.' : x.error);
+    COD.edit = null; toast(e.code ? 'Código guardado.' : 'Código ' + code + ' creado. Ya se puede usar en la app.'); codLoad(true);
+  }));
+  $a('[data-codcancel]', (b) => (b.onclick = () => { COD.edit = null; render(); }));
+  $a('[data-codedit]', (b) => (b.onclick = () => { COD.edit = ((COD.data || {}).codes || []).find((c) => c.code === b.dataset.codedit) || null; render(); const f = document.getElementById('codform'); if (f) f.scrollIntoView({ behavior: 'smooth' }); }));
+  $a('[data-codusers]', (b) => (b.onclick = async () => {
+    const c = b.dataset.codusers;
+    if (COD.open === c) { COD.open = ''; return render(); }
+    COD.open = c; delete COD.users[c]; render();
+    const r = await api._rpc('admin_trial_code_users', { p_code: c });
+    COD.users[c] = r.ok && Array.isArray(r.data) ? r.data : [];
+    if (!r.ok) toast(r.error);
+    if (aview === 'codigos') render();
+  }));
+  $a('[data-codtog]', (b) => (b.onclick = () => {
+    const on = b.dataset.on === '1', c = b.dataset.codtog;
+    confirmModal({ title: on ? '¿Reactivar ' + c + '?' : '¿Pausar ' + c + '?', text: on ? 'Se va a poder volver a usar en la app.' : 'Nadie más va a poder activarlo. Las pruebas que ya están en curso siguen hasta su fecha.', ok: on ? 'Reactivar' : 'Pausar', danger: !on,
+      onOk: async () => { const x = await api._rpc('admin_set_trial_code_active', { p_code: c, p_active: on }); if (!x.ok) return toast(x.error); toast(on ? 'Código reactivado.' : 'Código pausado.'); codLoad(true); } });
+  }));
+};
+
+/* Registro de actividad (Equipo) */
+try { Object.assign(ACT_TXT, { trial_code_saved: 'Creó o editó un código de prueba', trial_code_paused: 'Pausó un código de prueba', trial_code_resumed: 'Reactivó un código de prueba' }); } catch (e) { /* ok */ }
+try { NAV_OK.push('codigos'); } catch (e) { /* ok */ }
+
+</script>
 </body>
 </html>
