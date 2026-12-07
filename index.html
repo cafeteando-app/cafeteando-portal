@@ -4034,6 +4034,11 @@ function repHBars(labels, vals, unit) {
 const repTable = (head, rows) => `<div class="rep-tw"><table><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.join('')}</table></div>`;
 const repOk = (t, p) => `<div class="empty rep-okmsg"><b>${t}</b><p class="muted">${p}</p></div>`;
 
+// Texto de cuentas borradas para las tarjetas (solo cuántas, nunca quién).
+function repDelTxt(del) {
+  del = Number(del || 0);
+  return del ? ` · ${repNum(del)} cuenta${del === 1 ? '' : 's'} borrada${del === 1 ? '' : 's'}` : '';
+}
 function repSocios() {
   const st = repState(); if (st.html) return st.html;
   const R = st.R, K = R.k || {};
@@ -4046,7 +4051,7 @@ function repSocios() {
     ${repCard('Usaron la membresía', repPct(K.used, K.with_access) + '%', `${repNum(K.used)} de ${repNum(K.with_access)} socios canjearon al menos un café`)}
     ${repCard('Canjes por socio', perActive.toLocaleString('es-AR', { maximumFractionDigits: 1 }), `Promedio entre todos los socios con acceso (${repNum(K.redemptions)} canje${K.redemptions === 1 ? '' : 's'})`)}
     ${repCard('Locales por socio', Number(K.avg_cafes || 0).toLocaleString('es-AR', { maximumFractionDigits: 1 }), 'Locales distintos que visitó, en promedio, cada socio que canjeó')}
-    ${repCard('Usuarios registrados', repNum(K.registered), `${repNum(K.new_registered)} se registr${K.new_registered === 1 ? 'ó' : 'aron'} en el período`)}
+    ${repCard('Usuarios registrados', repNum(K.registered), `${repNum(K.new_registered)} se registr${K.new_registered === 1 ? 'ó' : 'aron'} en el período${repDelTxt(K.deleted)}`)}
     ${repCard('Conversión a socio', repPct(K.with_access, K.registered) + '%', 'Usuarios registrados que tienen la membresía vigente')}
   </div>
   <div class="grid g2 rep-two">
@@ -4287,10 +4292,11 @@ function repCrecimiento() {
   const regStart = f.registered - f.new_registered, actStart = Math.max(0, f.active - f.new_members + f.lost_members);
   const unitTxt = { day: 'día', week: 'semana', month: 'mes' }[grGrain];
   const conv = l.registered ? Math.round((l.active / l.registered) * 1000) / 10 : 0;
+  const totDel = S.reduce((a, x) => a + Number(x.deleted || 0), 0);
   const totNewReg = S.reduce((a, x) => a + x.new_registered, 0), totNewMem = S.reduce((a, x) => a + x.new_members, 0), totLost = S.reduce((a, x) => a + x.lost_members, 0);
   return controls + `<p class="hint rep-per">Desde ${grGrain === 'week' ? 'la semana del ' : grGrain === 'month' ? '' : 'el '}<b>${esc(grGrain === 'week' ? grLbl(f.start) : grLbl(f.start, true))}</b> hasta hoy.${grGrain === 'week' ? ' La última semana está en curso.' : grGrain === 'month' ? ' El último mes está en curso.' : ''}</p>
   <div class="grid g3 rep-grid">
-    ${repCard('Usuarios registrados', repNum(NOW.registered), grDelta(l.registered, regStart))}
+    ${repCard('Usuarios registrados', repNum(NOW.registered), grDelta(l.registered, regStart) + repDelTxt(totDel))}
     ${repCard('Socios con membresía activa', repNum(NOW.active), grDelta(l.active, actStart))}
     ${repCard('Conversión a socio', conv.toLocaleString('es-AR') + '%', 'Registrados que hoy tienen la membresía activa')}
   </div>
@@ -4298,9 +4304,9 @@ function repCrecimiento() {
     <div class="card" style="margin:0"><h2>Usuarios registrados</h2><p class="hint">Total acumulado al cierre de cada ${unitTxt}.</p>${grLine(S, 'registered', 'var(--terracota)', 'usuarios')}</div>
     <div class="card" style="margin:0"><h2>Socios con membresía activa</h2><p class="hint">Socios con membresía paga vigente al cierre de cada ${unitTxt}.</p>${grLine(S, 'active', 'var(--ok)', 'socios')}</div>
   </div>
-  <div class="card"><h2>Detalle por ${unitTxt}</h2>${repTable([grGrain === 'week' ? 'Semana del' : grGrain === 'month' ? 'Mes' : 'Día', 'Registrados', 'Nuevos registros', 'Socios activos', 'Altas', 'Bajas', 'Conversión'],
-    S.slice().reverse().map((x) => `<tr><td><b>${esc(grLbl(x.start, grGrain === 'month'))}</b>${x === l && grGrain !== 'day' ? '<div class="hint">En curso</div>' : ''}</td><td>${repNum(x.registered)}</td><td>${x.new_registered ? '+' + repNum(x.new_registered) : '—'}</td><td><b>${repNum(x.active)}</b></td><td>${x.new_members ? '+' + repNum(x.new_members) : '—'}</td><td>${x.lost_members ? '−' + repNum(x.lost_members) : '—'}</td><td>${x.registered ? (Math.round((x.active / x.registered) * 1000) / 10).toLocaleString('es-AR') + '%' : '—'}</td></tr>`))}</div>
-  <p class="hint rep-note"><b>Cómo se calcula:</b> "Registrados" cuenta los usuarios de la app (no incluye cuentas de comercios ni cuentas borradas). "Socios con membresía activa" son los que tienen la membresía paga que se renueva, sin contar vitalicios ni a quienes cancelaron y todavía tienen días; la historia se arma con los avisos de Mercado Pago y, desde ahora, con una foto diaria. Una "alta" es cuando alguien pasa a tener la membresía activa; una "baja", cuando cancela o le rechazan el cobro. Los días se cuentan en hora de Argentina. Actualizado ${fmtDT(c.at)}.</p>`;
+  <div class="card"><h2>Detalle por ${unitTxt}</h2>${repTable([grGrain === 'week' ? 'Semana del' : grGrain === 'month' ? 'Mes' : 'Día', 'Registrados', 'Nuevos registros', 'Cuentas borradas', 'Socios activos', 'Altas', 'Bajas', 'Conversión'],
+    S.slice().reverse().map((x) => `<tr><td><b>${esc(grLbl(x.start, grGrain === 'month'))}</b>${x === l && grGrain !== 'day' ? '<div class="hint">En curso</div>' : ''}</td><td>${repNum(x.registered)}</td><td>${x.new_registered ? '+' + repNum(x.new_registered) : '—'}</td><td>${x.deleted ? '−' + repNum(x.deleted) : '—'}</td><td><b>${repNum(x.active)}</b></td><td>${x.new_members ? '+' + repNum(x.new_members) : '—'}</td><td>${x.lost_members ? '−' + repNum(x.lost_members) : '—'}</td><td>${x.registered ? (Math.round((x.active / x.registered) * 1000) / 10).toLocaleString('es-AR') + '%' : '—'}</td></tr>`))}</div>
+  <p class="hint rep-note"><b>Cómo se calcula:</b> "Registrados" cuenta los usuarios de la app (no incluye cuentas de comercios ni cuentas borradas). "Cuentas borradas" son las que el usuario eliminó desde la app en ese período: solo se cuentan, sin guardar quién era (registro desde el 21/11/2026). "Socios con membresía activa" son los que tienen la membresía paga que se renueva, sin contar vitalicios ni a quienes cancelaron y todavía tienen días; la historia se arma con los avisos de Mercado Pago y, desde ahora, con una foto diaria. Una "alta" es cuando alguien pasa a tener la membresía activa; una "baja", cuando cancela o le rechazan el cobro. Los días se cuentan en hora de Argentina. Actualizado ${fmtDT(c.at)}.</p>`;
 }
 
 function grShow(hit) {
