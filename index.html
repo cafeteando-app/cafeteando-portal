@@ -5329,11 +5329,19 @@ function exRate(at, from, to, k) {
   return { lin, acc, raw };
 }
 /* acumulado proyectado a t días: prudente = ritmo fijo; optimista = el ritmo crece acc% por semana */
+/* El ritmo diario crece acc% por semana pero nunca pasa de EX_MAXX veces el ritmo del período base
+   (sin ese techo, +10% semanal compuesto durante un año multiplica el ritmo por ~140 y da números absurdos). */
+const EX_MAXX = 2;
 function exProj(now, r, t, mode) {
   if (mode !== 'pct' || r.acc <= 0 || r.lin <= 0) return Math.max(0, now + r.lin * t);
   const q = Math.pow(1 + r.acc, 1 / 7);
-  return Math.max(0, now + r.lin * q * (Math.pow(q, t) - 1) / (q - 1));
+  const tc = Math.log(EX_MAXX) / Math.log(q); // día en que el ritmo llega al techo
+  const geo = (n) => r.lin * q * (Math.pow(q, n) - 1) / (q - 1);
+  if (t <= tc) return Math.max(0, now + geo(t));
+  return Math.max(0, now + geo(tc) + r.lin * EX_MAXX * (t - tc));
 }
+
+const exAccTxt = (r) => r.acc > 0 ? (r.raw > EX_CAP ? 'aceleraron más de +10% por semana (se usa el tope)' : `aceleraron +${(r.acc * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}% por semana`) : 'no aceleraron (da igual que ritmo constante)';
 
 /* gráfico: real (línea llena) + proyecciones (punteadas) */
 function exChart(real, proj, key, color, unit) {
@@ -5407,7 +5415,7 @@ function repExtrapolacion() {
   const n1 = (v) => Math.abs(v).toLocaleString('es-AR', { maximumFractionDigits: 1 });
   const exNote = exMode === 'lin'
     ? `<div class="card" style="margin:0 0 12px;padding:12px 16px"><p style="margin:0"><b>Ritmo constante:</b> calcula cuántos se sumaron por día en promedio durante el período base y supone que se sigue sumando esa misma cantidad todos los días. Con el período elegido entraron <b>${n1(rr.lin)} registros por día</b>, así que en un mes se sumarían unos <b>${repNum(Math.round(rr.lin * 30))}</b>.</p></div>`
-    : `<div class="card" style="margin:0 0 12px;padding:12px 16px"><p style="margin:0"><b>Ritmo en aumento:</b> compara la primera mitad del período base con la segunda. Si el ritmo creció (por ejemplo, de 10 a 15 registros por día), supone que sigue acelerando a esa velocidad semana a semana, con un tope de +10% por semana para que no dé números irreales. Si el ritmo no creció, da lo mismo que ritmo constante. Necesita al menos 6 días de período base.</p><p class="hint" style="margin:6px 0 0">${days < 6 ? 'El período elegido tiene menos de 6 días, así que da lo mismo que ritmo constante.' : rr.acc > 0 ? `En el período elegido el ritmo de registros ${rr.raw > EX_CAP ? 'aceleró más de +10% por semana, así que se usa el tope' : `aceleró +${(rr.acc * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}% por semana`}.` : 'En el período elegido el ritmo de registros no aceleró, así que da lo mismo que ritmo constante.'}</p></div>`;
+    : `<div class="card" style="margin:0 0 12px;padding:12px 16px"><p style="margin:0"><b>Ritmo en aumento:</b> compara la primera mitad del período base con la segunda. Si el ritmo creció (por ejemplo, de 10 a 15 registros por día), supone que sigue acelerando a esa velocidad semana a semana, con un tope de +10% por semana y hasta llegar, como mucho, al doble del ritmo actual, para que no dé números irreales. Registrados y socios se miran por separado. Si el ritmo no creció, da lo mismo que ritmo constante. Necesita al menos 6 días de período base.</p><p class="hint" style="margin:6px 0 0">${days < 6 ? 'El período elegido tiene menos de 6 días, así que da lo mismo que ritmo constante.' : `En el período elegido: registros ${exAccTxt(rr)}; socios ${exAccTxt(ra)}.`}</p></div>`;
   const quick = [[7, '7 días'], [14, '14 días'], [30, '30 días'], ['all', 'Desde el inicio']];
   const isQ = (q) => exTo === yest && (q === 'all' ? exFrom === minD : exFrom === (exAdd(yest, -(q - 1)) < minD ? minD : exAdd(yest, -(q - 1))));
   const controls = `<div class="rep-ctl"><span class="hint" style="margin:0">Período base:</span><div class="chips" role="group" aria-label="Período base">${quick.map(([q, l]) => `<button class="chip ${isQ(q) ? 'on' : ''}" data-exq="${q}" aria-pressed="${isQ(q)}">${q === 'all' ? l : 'Últimos ' + l}</button>`).join('')}</div>
