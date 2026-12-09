@@ -3201,12 +3201,12 @@ function liveInvit() {
     const st = c.claimed ? '<span class="badge b-aprobado">Adherido</span>' : c.invite ? `<span class="badge b-pendiente">Invitación enviada</span><div class="hint">${esc(c.invite.email)}</div>` : '<span class="badge b-borrador">Sin invitar</span>';
     const ver = (rq ? `<button class="btn sm sec" data-sel="${rq.id}">Ver</button>` : '') + ` <button class="btn sm sec" data-fphoto="${c.id}" data-fname="${esc(c.name)}" title="Elegir la foto que la app muestra en recomendaciones y portada">★ Foto principal</button>`;
     const inv = c.claimed ? '' : c.invite ? `<button class="btn sm sec" data-reinv="${c.id}" data-reinvm="${esc(c.invite.email)}">Reenviar mail</button> <button class="btn sm sec" data-copyinv="${c.invite.token}">Copiar link</button> <button class="btn sm bad" data-revinv="${c.id}">Anular</button>` : `<button class="btn sm" data-inv="${c.id}" data-invn="${esc(c.name)}">Invitar</button>`;
-    return `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.neighborhood || '—')}</td><td>${rq ? (rq.brTot > 1 ? `<span class="badge b-pendiente">Sucursal ${rq.brNum} de ${rq.brTot}</span>` : '<span class="muted">Única</span>') : '<span class="muted">—</span>'}</td><td>${c.active ? '<span class="badge b-aprobado">Visible</span>' : '<span class="badge b-pendiente">No visible</span>'}</td><td style="text-align:center"><b>${stk(c)}</b></td><td>${st}</td><td style="white-space:nowrap;text-align:right">${ver} ${inv}</td></tr>`;
+    return `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.neighborhood || '—')}</td><td><select data-ctipo="${c.id}" data-ctipon="${esc(c.name)}" aria-label="Tipo de ${esc(c.name)}"><option value="especialidad" ${c.category === 'clasica' ? '' : 'selected'}>Especialidad</option><option value="clasica" ${c.category === 'clasica' ? 'selected' : ''}>Clásica</option></select></td><td>${rq ? (rq.brTot > 1 ? `<span class="badge b-pendiente">Sucursal ${rq.brNum} de ${rq.brTot}</span>` : '<span class="muted">Única</span>') : '<span class="muted">—</span>'}</td><td>${c.active ? '<span class="badge b-aprobado">Visible</span>' : '<span class="badge b-pendiente">No visible</span>'}</td><td style="text-align:center"><b>${stk(c)}</b></td><td>${st}</td><td style="white-space:nowrap;text-align:right">${ver} ${inv}</td></tr>`;
   };
   return `<div class="top"><div><h1>Locales adheridos</h1><p class="muted">Todos los locales de la red. Los que ya estaban cargados en la app se invitan desde acá con el email del dueño: crea su clave en el portal y reclama su local.</p></div></div>
   <div class="grid g3" style="margin-bottom:14px"><div class="card" style="margin:0"><div class="muted">Cupos visibles en la app</div><div class="kpi">${stVis}</div><div class="hint">${nVis} local${nVis === 1 ? '' : 'es'} visible${nVis === 1 ? '' : 's'} · por día</div></div><div class="card" style="margin:0"><div class="muted">Cupos de locales no visibles</div><div class="kpi">${stHid}</div><div class="hint">${ALL.length - nVis} local${ALL.length - nVis === 1 ? '' : 'es'} sin mostrar</div></div><div class="card" style="margin:0"><div class="muted">Total de cupos</div><div class="kpi">${stVis + stHid}</div><div class="hint">${ALL.length} locales cargados</div></div></div>
   <div class="chips" style="margin-bottom:12px"><button class="chip${lvis ? ' on' : ''}" data-lvis="1">Visibles en la app (${nVis})</button> <button class="chip${lvis ? '' : ' on'}" data-lvis="0">Todos (${ALL.length})</button></div>
-  <div class="card"><table><tr><th>Local</th><th>Barrio</th><th>Sucursal</th><th>En la app</th><th style="text-align:center">Cupos por día</th><th>Estado</th><th></th></tr>${C.map(row).join('') || '<tr><td colspan="7" class="muted">No hay locales.</td></tr>'}</table></div>`;
+  <div class="card"><table><tr><th>Local</th><th>Barrio</th><th>Tipo</th><th>Sucursal</th><th>En la app</th><th style="text-align:center">Cupos por día</th><th>Estado</th><th></th></tr>${C.map(row).join('') || '<tr><td colspan="8" class="muted">No hay locales.</td></tr>'}</table></div>`;
 }
 
 adminDet = function (r) {
@@ -5604,6 +5604,27 @@ liveBind = function () {
 /* Registro de actividad (Equipo) */
 try { Object.assign(ACT_TXT, { trial_code_saved: 'Creó o editó un código de prueba', trial_code_paused: 'Pausó un código de prueba', trial_code_resumed: 'Reactivó un código de prueba' }); } catch (e) { /* ok */ }
 try { NAV_OK.push('codigos'); } catch (e) { /* ok */ }
+
+</script>
+<script>
+/* ---------- Admin: tipo de cafetería (Especialidad / Clásica) ----------
+   Columna "Tipo" en Locales adheridos. La app muestra la etiqueta en la
+   tarjeta, la ficha y Favoritos, y tiene un filtro en el mapa. */
+api.adminSetCafeCategory = (cafe, category) => api._rpc('admin_set_cafe_category', { p_cafe: cafe, p_category: category });
+if (typeof ACT_TXT === 'object' && ACT_TXT) ACT_TXT.cafe_category = 'Cambió el tipo de cafetería';
+
+document.addEventListener('change', async (e) => {
+  const s = e.target.closest && e.target.closest('[data-ctipo]');
+  if (!s) return;
+  const prev = s.value === 'clasica' ? 'especialidad' : 'clasica';
+  s.disabled = true;
+  const x = await api.adminSetCafeCategory(s.dataset.ctipo, s.value);
+  s.disabled = false;
+  if (!x.ok) { s.value = prev; toast(x.error || 'No pudimos guardar el tipo.'); return; }
+  const c = (LIVE_ADMIN.cafes || []).find((k) => k.id === s.dataset.ctipo);
+  if (c) c.category = s.value;
+  toast(`Listo: ${s.dataset.ctipon} ahora figura como ${s.value === 'clasica' ? 'Clásica' : 'Especialidad'} en la app.`);
+});
 
 </script>
 </body>
