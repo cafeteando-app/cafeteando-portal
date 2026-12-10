@@ -1538,17 +1538,20 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 .shell.mp .dsh-split,.shell.mp .dsh-chart{padding:18px 22px 12px;margin-bottom:16px}
 .shell.mp .dsh-box{padding:18px 22px}
 .shell.mp .dsh-grid{gap:16px}
-.shell.mp .dsh-tile{min-width:0;padding:20px 22px 18px;align-items:flex-start;text-align:left}
+.shell.mp .dsh-tile{min-width:0;padding:20px 22px 18px;align-items:center;text-align:center}
 .shell.mp .dsh-ic{display:none}
-.shell.mp .dsh-tl{justify-content:flex-start;font-size:13.5px;color:var(--muted)}
-.shell.mp .dsh-vr{align-items:flex-start;width:100%}
+.shell.mp .dsh-tl{justify-content:center;font-size:13.5px;color:var(--muted)}
+.shell.mp .dsh-vr{align-items:center;width:100%}
 .shell.mp .dsh-v{font-size:34px;margin:6px 0 6px;color:var(--terracota-oscuro,#8f513a)}
-.shell.mp .dsh-spark{margin:0 0 6px}
-.shell.mp .dsh-s,.shell.mp .dsh-d{text-align:left}
-.shell.mp .dsh-s{font-size:12.5px;color:var(--muted);display:flex;flex-direction:column;align-items:flex-start}
+.shell.mp .dsh-spark{display:none}
+.shell.mp .dsh-s,.shell.mp .dsh-d{text-align:center}
+.shell.mp .dsh-s{font-size:12.5px;color:var(--muted);display:flex;flex-direction:column;align-items:center}
 .shell.mp .dsh-d.up,.shell.mp .dsh-d.down{margin-top:3px;font-weight:600}
 [data-theme=dark] .shell.mp .dsh-tile,[data-theme=dark] .shell.mp .dsh-split,[data-theme=dark] .shell.mp .dsh-chart,[data-theme=dark] .shell.mp .dsh-box{background:var(--blanco);box-shadow:none}
 @media(max-width:700px){.shell.mp .dsh-tile{padding:14px 14px 12px}.shell.mp .dsh-v{font-size:28px}.shell.mp .dsh-tiles{gap:10px}.shell.mp .dsh-split,.shell.mp .dsh-chart,.shell.mp .dsh-box{padding:14px}}
+.shell.mp .dsh-col.is-hoy{background:rgba(227,167,132,.16);border-radius:6px 6px 0 0}
+.shell.mp .dsh-col.is-hoy small{color:var(--terracota-oscuro,#8f513a);font-weight:700}
+[data-theme=dark] .shell.mp .dsh-col.is-hoy small{color:var(--accent)}
 
 </style>
 </head>
@@ -5991,7 +5994,18 @@ function dSplitV2(K) {
     <div class="dsh-leg"><span><i class="nw"></i>Vinieron 1 vez: ${dNum(one)}</span><span><i class="rt"></i>Volvieron: ${dNum(ret)}</span></div></div>`;
 }
 
+/* Canjes por día: la última columna es hoy → se marca con "Hoy" */
+function pv2Hoy(h) {
+  const i = h.lastIndexOf('<div class="dsh-col"');
+  if (i < 0) return h;
+  let t = h.slice(i).replace('<div class="dsh-col"', '<div class="dsh-col is-hoy"').replace(/<small>[^<]*<\/small>/, '<small>Hoy</small>');
+  t = t.replace(/title="(\d\d\/\d\d):/, 'title="Hoy ($1):');
+  return h.slice(0, i) + t;
+}
+
 (function pv2Wrap() {
+  const bars0 = dashBars;
+  dashBars = function (S) { const h = bars0(S); return window.__pv2 ? pv2Hoy(h) : h; };
   const split0 = dSplit;
   dSplit = function (K) { return window.__pv2 ? dSplitV2(K) : split0(K); };
   const disp0 = mDisp;
