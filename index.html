@@ -1431,6 +1431,40 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 .av-cm{margin-top:12px;background:#F2EEE5;border-radius:10px;padding:8px 10px}.av-cm b{display:block;color:#A96649;font-size:11px}.av-cm span{display:block;font-size:11.5px;color:#2A1A12;margin-top:2px}
 .av-desc{text-align:justify}
 .av-ob{margin-top:8px;border:1.5px solid #A96649;color:#A96649;text-align:center;border-radius:99px;padding:8px;font-weight:600;font-size:12.5px}
+/* Vista previa fiel a la ficha de la app (cafe_detail_screen.dart, escala ~0.7) */
+.appprev .av-hero{height:200px;background-color:#764733;position:relative}
+.appprev .av-top{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:7px}
+.appprev .av-rb{position:static;width:28px;height:28px;border-radius:50%;background:#ffffffe6;display:grid;place-items:center}
+.appprev .av-pill{left:11px;bottom:24px;background:#F2EEE5;color:#2A1A12;padding:6px 10px;font-weight:700;font-size:10px;gap:6px;box-shadow:0 2px 8px #0000002e}
+.appprev .av-dot{width:8px;height:8px}
+.appprev .av-phn{right:11px;bottom:24px;padding:5px 9px;font-size:10px;color:#2A1A12;background:#ffffffe6}
+.appprev .av-panel{border-radius:17px 17px 0 0;margin-top:-14px;padding:16px 14px 16px}
+.appprev .av-head{gap:10px}
+.appprev .av-logo{border:1px solid #E6DCD1}
+.appprev .av-nm b{font-family:Poppins,sans-serif;font-weight:600;font-size:13.5px;line-height:1.25;color:#2A1A12}
+.appprev .av-nm .av-type{display:inline-flex;align-items:center;font-style:normal;margin-top:4px;background:#F4ECE8;color:#764733;border-radius:99px;padding:2px 6px;font-size:8px;font-weight:700;letter-spacing:.1px}
+.appprev .av-nm .av-type.cla{background:#F1EFED;color:#2A1A12}
+.appprev .av-nm .av-addr{display:flex;align-items:flex-start;gap:2px;color:#8C7A6E;font-size:9.5px;margin-top:4px;line-height:1.3}
+.appprev .av-nm .av-addr svg{flex:none;margin-top:1px}
+.appprev .av-nm .av-dist{display:flex;align-items:center;gap:3px;color:#A96649;font-weight:700;font-size:9.5px;margin-top:2px}
+.appprev .av-sep{display:none}
+.appprev .av-stock{width:62px;text-align:center;flex:none}
+.appprev .av-sp{display:inline-block;background:linear-gradient(135deg,#A96649,#764733);color:#fff;font-weight:800;border-radius:99px;padding:6px 12px;font-size:12px;box-shadow:0 4px 9px #76473359}
+.appprev .av-stock small{display:block;color:#2A1A12b3;font-size:9px;margin-top:5px;line-height:1.2;font-weight:600}
+.appprev .av-tags{gap:6px;margin-top:12px}
+.appprev .av-tags span{display:inline-flex;align-items:center;gap:4px;background:#F6EFEC;color:#2A1A12;border-radius:99px;padding:5px 8px;font-weight:600;font-size:8.5px}
+.appprev .av-cm{display:flex;gap:6px;align-items:flex-start;margin-top:12px;background:#F2EEE5;border-radius:9px;padding:7px 9px}
+.appprev .av-cm svg{flex:none;margin-top:1px}
+.appprev .av-cm b{display:block;color:#A96649;font-size:9.5px;font-weight:700}
+.appprev .av-cm span{display:block;font-size:10.5px;color:#8C7A6E;margin-top:1px}
+.appprev .av-ben{display:flex;gap:8px;align-items:center;margin-top:12px;border:1px solid #A96649b3;background:#A9664914;border-radius:9px;padding:6px 8px}
+.appprev .av-ben svg{flex:none}
+.appprev .av-ben b{display:block;color:#A96649;font-size:10px;line-height:1.25}
+.appprev .av-ben small{color:#8C7A6E;font-size:8px}
+.appprev .av-desc{margin:12px 0 0;color:#8C7A6E;font-size:10.5px;line-height:1.4;text-align:justify}
+.appprev .av-btn{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:13px;background:#A96649;color:#fff;border-radius:99px;padding:9px;font-weight:600;font-size:11px;box-shadow:0 2px 6px #A9664973}
+.appprev .av-btn.off{background:#E6DCD1;color:#8C7A6E;box-shadow:none}
+.appprev .av-ob{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:7px;border:1px solid #A96649;color:#A96649;border-radius:99px;padding:8px;font-weight:600;font-size:11px}
 
 </style>
 </head>
@@ -2407,19 +2441,35 @@ function previewApp(){pvMode='detail';
  const lg=(sz,r)=>`<span class="av-logo" style="width:${sz}px;height:${sz}px;border-radius:${r}px;${logoSt}">${logo&&logo.u?'':'<i>'+esc((nm[0]||'C').toUpperCase())+'</i>'}</span>`;
  if(pvMode==='list')return `<div class="av-listwrap"><div class="av-ghost"></div><div class="av-card">${lg(44,10)}<div class="av-ct"><b>${esc(nm)}</b><span>${esc(bar)} · ${esc(addr)}</span><small>220 m</small></div><span class="av-chev">›</span></div><div class="av-ghost"></div></div><p class="av-cap">Así aparece tu local en la lista de cafeterías.</p>`;
  const now=new Date(),di=(now.getDay()+6)%7,d=sched[di],r=d&&d.on&&d.r[0];
+ const hh=v=>{const[h,m]=String(v).split(':');return String(+h)+(m&&m!=='00'?':'+m:'')};
  let hrs='Cerrado hoy',open=false;
- if(r){const nowm=now.getHours()*60+now.getMinutes(),tm=v=>{const[h,m]=v.split(':');return +h*60+ +m};open=nowm>=tm(r[0])&&nowm<tm(r[1]);hrs=(open?'Abierto':'Cerrado')+' · '+r[0]+' a '+r[1]+' hs'}
- const X=typeof pvExtras==='function'?pvExtras():{};const tags=(X.ta?['Take away']:[]).concat([...svc].sort((a,b)=>a-b).map(i=>VAR[i]));
+ if(r){const nowm=now.getHours()*60+now.getMinutes(),tm=v=>{const[h,m]=v.split(':');return +h*60+ +m};open=nowm>=tm(r[0])&&nowm<tm(r[1]);hrs=open?'Abierto · '+hh(r[0])+' a '+hh(r[1])+' hs':(nowm<tm(r[0])?'Abre hoy a las '+r[0]:'Cerrado')}
+ const X=typeof pvExtras==='function'?pvExtras():{};
+ /* mismo orden e íconos que la app: Take away, Pet friendly, Veganas, Sin TACC, Filtro, Origen único, Blends, Venta de granos, Granos de especialidad */
+ const SV=(p)=>`<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="#A96649" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+ const IC={ta:'<path d="M5 8h14l-1.5 12h-11z"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/>',7:'<circle cx="7" cy="9" r="2"/><circle cx="17" cy="9" r="2"/><circle cx="10" cy="5" r="1.6"/><circle cx="14" cy="5" r="1.6"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5-2 3-4 3-4 0-4-3z"/>',5:'<path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15"/><path d="M5 19l8-8"/>',6:'<circle cx="12" cy="12" r="8"/><path d="M6 6l12 12"/>',0:'<path d="M4 5h16l-6 7v6l-4 2v-8z"/>',2:'<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16"/>',3:'<path d="M7 3h10l-1 7H8z"/><path d="M8 10l-1 10h10l-1-10"/>',4:'<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',1:'<path d="M5 9h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2"/>'};
+ const tags=(X.ta?[['ta','Take away']]:[]).concat([7,5,6,0,2,3,4,1].filter(i=>svc.has(i)).map(i=>[i,VAR[i]]));
  const ben=(extra.items.map(x=>x.text).filter(Boolean)[0])||(status==='aprobado'?extra.pub[0]:'');
  const desc=((FD.cf_desc!==undefined?FD.cf_desc:'Tostadores de barrio. Café de especialidad, pastelería casera.')||'').trim()||'Regalate una pausa activa y acercate a descubrir la propuesta de esta cafetería.';
  const ig=api.live&&typeof igNorm==='function'?igNorm(FD.cf_insta):(FD.cf_insta||'').replace(/^@/,'');
- return `<div class="av-hero" style="${hero?`background-image:url(${hero});background-size:cover;background-position:center`:''}"><span class="av-rb" style="left:12px">‹</span><span class="av-rb" style="right:44px">♡</span><span class="av-rb" style="right:12px">⇪</span><span class="av-pill"><i class="av-dot ${open?'':'off'}"></i>${hrs} ▾</span>${ph.length>1?`<span class="av-phn"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="3" width="14" height="14" rx="2"/><path d="M3 7v12a2 2 0 0 0 2 2h12"/></svg>${ph.length}</span>`:''}</div>
- <div class="av-panel"><div class="av-head">${lg(48,12)}<div class="av-nm"><b>${esc(nm)}</b><em class="av-type">${X.tipo==='clasica'?'Clásica':'Especialidad'}</em><span>⌖ ${esc(addr)}</span><span class="av-dist">220 m</span></div><span class="av-sep"></span><div class="av-stock"><span class="av-sp">☕ ${Number.isInteger(cupo)?cupo+'/'+cupo:'—'}</span><small>canjes disponibles</small></div></div>
- ${tags.length?`<div class="av-tags">${tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
- ${X.cafes&&X.cafes.length?`<div class="av-cm"><b>Cafés que podés canjear</b><span>${esc(X.cafes.join(' · '))}</span></div>`:''}
- ${ben?`<div class="av-ben"><b>${esc(ben)}</b><small>Para todos los usuarios de Cafeteando</small></div>`:''}
+ const cla=X.tipo==='clasica';
+ const rb=(p)=>`<span class="av-rb">${SV(p).replace(/#A96649/,'#2A1A12').replace(/width="11" height="11"/,'width="14" height="14"')}</span>`;
+ return `<div class="av-hero" style="${hero?`background-image:url(${hero});background-size:cover;background-position:center`:''}">
+  <div class="av-top">${rb('<path d="M19 12H5M11 6l-6 6 6 6"/>')}<span style="flex:1"></span>${rb('<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>')}${rb('<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/>')}</div>
+  <span class="av-pill"><i class="av-dot ${open?'':'off'}"></i>${hrs}<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+  ${ph.length>1?`<span class="av-phn"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="3" width="14" height="14" rx="2"/><path d="M3 7v12a2 2 0 0 0 2 2h12"/></svg>${ph.length}</span>`:''}</div>
+ <div class="av-panel"><div class="av-head">${lg(46,10)}<div class="av-nm"><b>${esc(nm)}</b>
+   <em class="av-type ${cla?'cla':''}">${cla?'Clásica':'Especialidad'}</em>
+   <span class="av-addr"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg>${esc([addr,bar].filter(x=>x&&String(x).trim()).join(' · '))}</span>
+   <span class="av-dist"><svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M3 11l18-8-8 18-2-8z"/></svg>220 m</span></div>
+  <div class="av-stock"><span class="av-sp">${Number.isInteger(cupo)?cupo+'/'+cupo:'—'}</span><small>canjes<br>disponibles</small></div></div>
+ ${tags.length?`<div class="av-tags">${tags.map(([k,t])=>`<span>${SV(IC[k]||IC[1])}${esc(t)}</span>`).join('')}</div>`:''}
+ ${X.cafes&&X.cafes.length?`<div class="av-cm">${SV('<path d="M5 9h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2"/>').replace(/width="11" height="11"/,'width="13" height="13"')}<div><b>Cafés que podés canjear</b><span>${esc(X.cafes.join(' · '))}</span></div></div>`:''}
+ ${ben?`<div class="av-ben">${SV('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>').replace(/width="11" height="11"/,'width="16" height="16"')}<div><b>${esc(ben)}</b><small>Para todos los usuarios de Cafeteando</small></div></div>`:''}
  <p class="av-desc">${esc(desc)}</p>
- <div class="av-btn">Ir a Canjear</div>${X.menu?'<div class="av-ob">▤ Ver menú</div>':''}${ig?'<div class="av-ob">◎ Instagram</div>':''}</div>`}
+ <div class="av-btn ${open?'':'off'}"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><circle cx="6" cy="5" r="1.8"/><circle cx="12" cy="5" r="1.8"/><circle cx="18" cy="5" r="1.8"/><circle cx="6" cy="11" r="1.8"/><circle cx="12" cy="11" r="1.8"/><circle cx="18" cy="11" r="1.8"/><circle cx="6" cy="17" r="1.8"/><circle cx="12" cy="17" r="1.8"/><circle cx="18" cy="17" r="1.8"/></svg>${open?'Ir a Canjear':'Está cerrado'}</div>
+ ${X.menu?`<div class="av-ob">${SV('<path d="M4 5a2 2 0 0 1 2-2h5v17H6a2 2 0 0 0-2 2zM20 5a2 2 0 0 0-2-2h-5v17h5a2 2 0 0 1 2 2z"/>').replace(/width="11" height="11"/,'width="12" height="12"')}Ver menú</div>`:''}
+ ${ig?`<div class="av-ob">${SV('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>').replace(/width="11" height="11"/,'width="12" height="12"')}Instagram</div>`:''}</div>`}
 /* Datos extra de la ficha (take away, cafés del canje, menú, tipo): se piden una vez por local y se refresca la vista previa */
 let PVX={rid:null};
 function pvExtras(){if(!api.live)return{cafes:(typeof CM_LIST!=='undefined'?['Espresso','Cortado','Latte']:[])};const h=window.__histRaw||{};if(!h.rid)return{};if(PVX.rid!==h.rid){PVX={rid:h.rid};const up=()=>{if(mview==='cafe')updatePreview()};
