@@ -1528,23 +1528,27 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
  .shell.mp table{font-size:13px}
  .shell.mp .savebar{flex-wrap:wrap;gap:8px}
 }
-/* v2 · Estadísticas: KPIs sin ícono, más limpios */
-.shell.mp .dsh-head{margin-bottom:2px}
-.shell.mp .dsh-tiles{gap:14px;margin:20px 0 18px}
-.shell.mp .dsh-tile{min-width:0;background:var(--surface,#fff);border:1px solid rgba(42,26,18,.08);border-radius:16px;padding:18px 20px 16px;align-items:flex-start;text-align:left;box-shadow:0 1px 2px rgba(42,26,18,.04)}
+/* v2 · Estadísticas al estilo de Reportes: cada bloque es una tarjeta blanca que flota sobre el fondo,
+   con el borde superior terracota claro (biselado). El contenedor grande desaparece. */
+.shell.mp .card.dsh{background:transparent;border:0;box-shadow:none;padding:0;overflow:visible}
+[data-theme=dark] .shell.mp .card.dsh{background:transparent}
+.shell.mp .dsh-head{align-items:center;margin-bottom:2px}
+.shell.mp .dsh-tiles{gap:14px;margin:16px 0 16px}
+.shell.mp .dsh-tile,.shell.mp .dsh-split,.shell.mp .dsh-chart,.shell.mp .dsh-box{background:var(--blanco,#fff);border:0;border-top:3px solid var(--terracota-claro,#E3A784);border-radius:16px;box-shadow:0 1px 2px rgba(43,29,22,.04),0 4px 14px rgba(43,29,22,.05)}
+.shell.mp .dsh-split,.shell.mp .dsh-chart{padding:18px 22px 12px;margin-bottom:16px}
+.shell.mp .dsh-box{padding:18px 22px}
+.shell.mp .dsh-grid{gap:16px}
+.shell.mp .dsh-tile{min-width:0;padding:20px 22px 18px;align-items:flex-start;text-align:left}
 .shell.mp .dsh-ic{display:none}
-.shell.mp .dsh-tl{justify-content:flex-start;font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.01em}
+.shell.mp .dsh-tl{justify-content:flex-start;font-size:13.5px;color:var(--muted)}
 .shell.mp .dsh-vr{align-items:flex-start;width:100%}
-.shell.mp .dsh-v{font-size:38px;margin:6px 0 8px;color:var(--terracota-oscuro,#7e4a33)}
+.shell.mp .dsh-v{font-size:34px;margin:6px 0 6px;color:var(--terracota-oscuro,#8f513a)}
 .shell.mp .dsh-spark{margin:0 0 6px}
 .shell.mp .dsh-s,.shell.mp .dsh-d{text-align:left}
-.shell.mp .dsh-s{font-size:12.5px;color:var(--muted)}
-.shell.mp .dsh-d.up,.shell.mp .dsh-d.down{display:inline-block;margin-top:4px;padding:3px 9px;border-radius:99px;font-weight:600;font-size:11.5px;white-space:nowrap}
-.shell.mp .dsh-s{display:flex;flex-direction:column;align-items:flex-start}
-.shell.mp .dsh-d.up{background:rgba(46,125,80,.1)}
-.shell.mp .dsh-d.down{background:rgba(179,38,30,.08)}
-[data-theme=dark] .shell.mp .dsh-tile{background:transparent;border-color:var(--line);box-shadow:none}
-@media(max-width:700px){.shell.mp .dsh-tile{padding:14px;min-width:0}.shell.mp .dsh-d.up,.shell.mp .dsh-d.down{white-space:normal}.shell.mp .dsh-v{font-size:30px}.shell.mp .dsh-tiles{gap:10px}}
+.shell.mp .dsh-s{font-size:12.5px;color:var(--muted);display:flex;flex-direction:column;align-items:flex-start}
+.shell.mp .dsh-d.up,.shell.mp .dsh-d.down{margin-top:3px;font-weight:600}
+[data-theme=dark] .shell.mp .dsh-tile,[data-theme=dark] .shell.mp .dsh-split,[data-theme=dark] .shell.mp .dsh-chart,[data-theme=dark] .shell.mp .dsh-box{background:var(--blanco);box-shadow:none}
+@media(max-width:700px){.shell.mp .dsh-tile{padding:14px 14px 12px}.shell.mp .dsh-v{font-size:28px}.shell.mp .dsh-tiles{gap:10px}.shell.mp .dsh-split,.shell.mp .dsh-chart,.shell.mp .dsh-box{padding:14px}}
 
 </style>
 </head>
@@ -5962,6 +5966,8 @@ const PV2_TXT = [
   ['<p class="muted" style="margin:4px 0 12px">Para consultar rápido ante cualquier duda. No se muestran datos personales de los usuarios.</p>', ''],
   ['Ya te conocían:', 'Volvieron:'],
   ['Usuarios que ya te conocían', 'Usuarios que volvieron'],
+  ['Usuarios nuevos (primera vez en tu local)', 'Primer canje en tu local'],
+  ['Usuarios que volvieron</span></div>', 'Volvieron a canjear</span></div>'],
   ['usuarios que ya te conocían', 'usuarios que volvieron'],
   ['% de los que te visitaron ya habían venido o repitieron', '% de los que te visitaron'],
   ['▲ Nuevo respecto al período anterior', '▲ Nuevo vs. período anterior'],
@@ -5975,7 +5981,19 @@ const pv2Num = (h) => {
   return h.replace(/<span class="ds-n"><\/span>/g, () => `<span class="ds-n">${++n}</span>`);
 };
 
+/* Estadísticas v2: "¿Quiénes te visitaron?" divide entre los que canjearon una sola vez en tu local
+   y los que volvieron a canjear (2 o más veces), igual que la tarjeta "Usuarios que volvieron". */
+function dSplitV2(K) {
+  if (!K.members) return '';
+  const ret = Math.min(K.returning || 0, K.members), one = K.members - ret, p = dPct(one, K.members);
+  return `<div class="dsh-split"><div class="dsh-sh"><b>¿Quiénes te visitaron?</b><span class="hint">${dNum(K.members)} usuario${K.members === 1 ? '' : 's'} en el período</span></div>
+    <div class="dsh-sb" role="img" aria-label="${p}% vinieron una sola vez, ${100 - p}% volvieron a canjear"><i class="nw" style="flex:${one || 0.0001}">${p >= 12 ? p + '%' : ''}</i><i class="rt" style="flex:${ret || 0.0001}">${100 - p >= 12 ? (100 - p) + '%' : ''}</i></div>
+    <div class="dsh-leg"><span><i class="nw"></i>Vinieron 1 vez: ${dNum(one)}</span><span><i class="rt"></i>Volvieron: ${dNum(ret)}</span></div></div>`;
+}
+
 (function pv2Wrap() {
+  const split0 = dSplit;
+  dSplit = function (K) { return window.__pv2 ? dSplitV2(K) : split0(K); };
   const disp0 = mDisp;
   mDisp = function () { return window.__pv2 ? pv2Num(mDispV2()) : disp0(); };
   const merch0 = merchV;
