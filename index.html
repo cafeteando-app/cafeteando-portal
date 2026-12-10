@@ -5468,7 +5468,7 @@ document.addEventListener('click', async (ev) => {
 /* ===== Qué café ofrecés en el canje (Horarios y cupo → "Café del canje") =====
    EN PREPARACIÓN: solo aparece si Cafeteando lo publica (app_config.coffee_menu_feature = 'on')
    o para las cuentas de vista previa (app_config.coffee_menu_preview_emails). Los locales no la ven.
-   El comercio tilda uno o más cafés; se guarda en cafes."coffeeMenu" para que después lo use la app. */
+   El comercio tilda los cafés que ofrece (opcional: si no tilda ninguno, la app muestra "Consultá en el mostrador"); se guarda en cafes."coffeeMenu" para que después lo use la app. */
 const CM_LIST = [
   ['Cafés clásicos', [['espresso', 'Espresso'], ['doble_espresso', 'Doble espresso'], ['americano', 'Americano'], ['cold_brew', 'Cold brew'], ['lungo', 'Lungo'], ['ristretto', 'Ristretto']]],
   ['Cafés con leche', [['cortado', 'Cortado'], ['cappuccino', 'Cappuccino'], ['flat_white', 'Flat white'], ['latte', 'Latte'], ['mocaccino', 'Mocaccino'], ['iced_latte', 'Iced latte']]],
@@ -5505,13 +5505,13 @@ function coffeeMenuCard() {
   const col = ([t, items]) => `<div class="cm-row"><span class="cm-lbl">${t}</span><div class="chips">${items.map(([k, l]) => `<button type="button" class="chip ${sel.has(k) ? 'on' : ''}" data-cm="${k}" aria-pressed="${sel.has(k)}">${l}</button>`).join('')}</div></div>`;
   /* "Otro" va en su propia fila, aparte de clásicos y con leche */
   const otherRow = `<div class="cm-row"><span class="cm-lbl">Otro café</span><div class="chips"><button type="button" class="chip ${st.otherOn ? 'on' : ''}" data-cm="otro" aria-pressed="${st.otherOn}">Otro</button></div></div>`;
-  const ok = n >= 1 && !otherBad && !CM.busy;
+  const ok = !otherBad && !CM.busy;
   return `<div class="card" id="cm-card"><h2>Café del canje ${CM.preview ? '<span class="badge b-borrador" style="vertical-align:middle" title="Solo lo ves vos: los locales todavía no ven esta sección">Vista previa</span> ' : ''}${tip('Los socios ven en la app qué cafés podés darles en el canje, así no piden uno que no tenés.')}</h2>
-    <p class="muted" style="margin:4px 0 12px">Elegí qué cafés ofrecés a los socios en el canje. Podés elegir varios (mínimo uno). La app les va a mostrar esta lista en la ficha de tu local.</p>
+    <p class="muted" style="margin:4px 0 12px">Elegí qué cafés ofrecés en el canje: los socios eligen mejor cuando saben qué hay. Si no elegís ninguno, la app les va a decir que consulten en el mostrador.</p>
     ${CM_LIST.map(col).join('')}${otherRow}
     ${st.otherOn ? `<div class="field" style="margin:12px 0 0;max-width:420px"><label for="cm_other">¿Qué otro café ofrecés?</label><input id="cm_other" maxlength="60" autocomplete="off" placeholder="Ej: Café de filtro, Chemex, Affogato" value="${esc(st.otherTxt)}" data-cm-other>${otherBad ? '<p class="hint" style="color:var(--danger,#b3261e)">Escribí el nombre del café.</p>' : ''}</div>` : ''}
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn sm" data-cm-save ${ok && (dirty || !CM.saved.length) ? '' : 'disabled style="opacity:.4;cursor:not-allowed"'}>${CM.busy ? 'Guardando…' : 'Guardar'}</button>
-    <span class="hint">${n ? `${n} café${n === 1 ? '' : 's'} elegido${n === 1 ? '' : 's'}` : 'Elegí al menos uno'}${dirty ? ' · sin guardar' : (CM.saved.length ? ' · guardado' : '')}</span></div></div>`;
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn sm" data-cm-save ${ok && (dirty || (!CM.saved.length && n)) ? '' : 'disabled style="opacity:.4;cursor:not-allowed"'}>${CM.busy ? 'Guardando…' : 'Guardar'}</button>
+    <span class="hint">${n ? `${n} café${n === 1 ? '' : 's'} elegido${n === 1 ? '' : 's'}` : 'Ninguno elegido'}${dirty ? ' · sin guardar' : (CM.saved.length ? ' · guardado' : '')}</span></div></div>`;
 }
 
 /* escribir en "Otro" sin perder el foco: se actualiza el estado y solo el botón/estado */
@@ -5522,7 +5522,7 @@ document.addEventListener('input', (e) => {
   if (!CM.sel) CM.sel = cmState().std.concat(['otro']);
   const st = cmState(), b = document.querySelector('[data-cm-save]');
   const dirty = JSON.stringify(st.items.slice().sort()) !== JSON.stringify(CM.saved.slice().sort());
-  const ok = st.items.length >= 1 && st.otherTxt.trim().length >= 2 && (dirty || !CM.saved.length);
+  const ok = st.otherTxt.trim().length >= 2 && (dirty || !CM.saved.length);
   if (b) { b.disabled = !ok; b.style.opacity = ok ? '' : '.4'; b.style.cursor = ok ? '' : 'not-allowed'; }
 });
 
@@ -5540,7 +5540,6 @@ document.addEventListener('click', async (e) => {
   if (!b || b.disabled || CM.busy) return;
   e.preventDefault();
   const st = cmState();
-  if (!st.items.length) { toast('Elegí al menos un café.'); return; }
   if (st.otherOn && st.otherTxt.trim().length < 2) { toast('Escribí qué otro café ofrecés.'); return; }
   CM.busy = true; render();
   const r = await api._rpc('set_my_coffee_menu', { p_request: CM.rid, p_items: st.items });
