@@ -6007,7 +6007,7 @@ function pv2Hoy(h) {
   const bars0 = dashBars;
   dashBars = function (S) { const h = bars0(S); return window.__pv2 ? pv2Hoy(h) : h; };
   const split0 = dSplit;
-  dSplit = function (K) { return window.__pv2 ? dSplitV2(K) : split0(K); };
+  dSplit = function (K) { return window.__pv2 ? '' : split0(K); }; /* v2: sin el bloque, repetía la tarjeta "Usuarios que volvieron" (dSplitV2 queda por si se quiere volver) */
   const disp0 = mDisp;
   mDisp = function () { return window.__pv2 ? pv2Num(mDispV2()) : disp0(); };
   const merch0 = merchV;
