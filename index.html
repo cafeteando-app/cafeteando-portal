@@ -6131,6 +6131,11 @@ function pv2Bars(S) {
     <div class="pv2-wr"><i class="rt"></i><div><b>${dNum(rt)}</b><span>De usuarios que volvieron</span></div><em>${100 - p}%</em></div>`;
 }
 
+/* Recomendaciones de logo y fotos: solo lo que no dice ya el formulario (formato, medidas y cantidad están al lado de cada campo) */
+function pv2Guide(h) {
+  return h.replace(/(<summary>Recomendaciones para el logo y las fotos<\/summary>)<ul>[\s\S]*?<\/ul>/, '$1<ul><li><b>Logo:</b> con fondo liso, que se lea el nombre del local y con margen libre en los bordes (si es horizontal, centrado).</li><li><b>Fotos:</b> verticales, como sacadas con el celular, de hasta 10 MB. Mostrá el espacio, la fachada o tus productos.</li></ul>');
+}
+
 (function pv2Wrap() {
   const canje0 = mCanje;
   mCanje = function () { return window.__pv2 ? mCanjeV2() : canje0(); };
@@ -6147,7 +6152,7 @@ function pv2Bars(S) {
   const merch0 = merchV;
   merchV = function () {
     const h = merch0.apply(this, arguments);
-    return window.__pv2 ? pv2Subs(pv2Txt(h.replace('<div class="shell">', '<div class="shell mp">'))) : h;
+    return window.__pv2 ? pv2Guide(pv2Subs(pv2Txt(h.replace('<div class="shell">', '<div class="shell mp">')))) : h;
   };
 })();
 
