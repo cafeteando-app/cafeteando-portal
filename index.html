@@ -1565,35 +1565,22 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 .shell.mp .pv2-vl small{display:block;font-size:10.5px}
 .shell.mp .pv2-vc.hi .pv2-vl{color:var(--ink);font-weight:700}
 @media(max-width:700px){.shell.mp .pv2-vb{gap:6px;height:200px}.shell.mp .pv2-vv{width:28px;height:28px;font-size:11px}.shell.mp .pv2-vl{font-size:11px}}
-/* v2 · Cómo canjear: mosaico de tarjetas (como Comercios en la web) */
-.shell.mp .cj-bento{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-flow:dense;gap:16px}
-.shell.mp .cj-card{background:var(--blanco,#fff);border-radius:18px;padding:22px 24px;box-shadow:0 1px 2px rgba(43,29,22,.04),0 6px 18px rgba(43,29,22,.06);transition:transform .2s,box-shadow .2s;min-width:0}
-.shell.mp .cj-card:hover{transform:translateY(-3px);box-shadow:0 2px 4px rgba(43,29,22,.05),0 10px 24px rgba(43,29,22,.09)}
-.shell.mp .cj-w2{grid-column:span 2}
-.shell.mp .cj-w3{grid-column:1/-1}
-.shell.mp .cj-card h3{font-size:16px;margin:0 0 6px;color:var(--ink)}
-.shell.mp .cj-card p{margin:0;font-size:13.5px;line-height:1.5;color:var(--muted)}
-.shell.mp .cj-step{border-left:3px solid var(--terracota,#A96649);display:flex;flex-direction:column;justify-content:center}
-.shell.mp .cj-n{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--terracota-claro,#E3A784);color:var(--terracota-oscuro,#8F513A);font-weight:800;font-size:13px;margin-bottom:10px;font-family:'Red Hat Display',sans-serif}
-.shell.mp .cj-stat{text-align:center;border-top:3px solid var(--terracota,#A96649);display:flex;flex-direction:column;justify-content:center;align-items:center}
-.shell.mp .cj-num{font-family:'Red Hat Display',sans-serif;font-weight:800;font-size:34px;line-height:1.1;color:var(--terracota-oscuro,#8F513A);margin-bottom:6px}
-.shell.mp .cj-hot{background:linear-gradient(150deg,var(--terracota,#A96649),var(--terracota-oscuro,#8F513A));border-top-color:var(--terracota-claro,#E3A784)}
-.shell.mp .cj-hot .cj-num,.shell.mp .cj-hot p{color:#fff}
-.shell.mp .cj-dark{background:#2A1A12;border-top-color:var(--terracota,#A96649)}
-.shell.mp .cj-dark .cj-num{color:var(--terracota-claro,#E3A784)}
-.shell.mp .cj-dark p{color:rgba(250,248,244,.82)}
-.shell.mp .cj-fix ul{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.shell.mp .cj-fix li{background:var(--crema-clara,#faf6f0);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.4}
-.shell.mp .cj-fix li b{display:block;color:var(--ink);font-size:13.5px;margin-bottom:2px}
-.shell.mp .cj-fix li span{color:var(--muted)}
-.shell.mp .cj-help{background:linear-gradient(150deg,#45291c 0%,#2A1A12 60%,#1a100b 100%);display:flex;flex-direction:column;justify-content:center}
-.shell.mp .cj-help h3{color:#faf8f4}
-.shell.mp .cj-help p{color:rgba(250,248,244,.75)}
-.shell.mp .cj-hb{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-.shell.mp .cj-help .hc-mail{background:transparent!important;color:#F6D9C3!important;border-color:rgba(250,248,244,.35)!important}
-[data-theme=dark] .shell.mp .cj-card:not(.cj-hot):not(.cj-dark):not(.cj-help){box-shadow:none;border-color:var(--line)}
-@media(max-width:900px){.shell.mp .cj-bento{grid-template-columns:1fr 1fr}.shell.mp .cj-w2,.shell.mp .cj-w3,.shell.mp .cj-fix,.shell.mp .cj-help{grid-column:1/-1}}
-@media(max-width:520px){.shell.mp .cj-bento{grid-template-columns:1fr 1fr;gap:10px}.shell.mp .cj-card{padding:16px}.shell.mp .cj-num{font-size:26px}.shell.mp .cj-fix ul{grid-template-columns:1fr}.shell.mp .cj-stat:nth-of-type(5){grid-column:1/-1}}
+/* v2 · Cómo canjear: misma estructura, menos texto */
+.shell.mp .cj-rules{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.shell.mp .cj-rule{display:flex;gap:14px;align-items:flex-start;background:var(--crema-clara,#faf6f0);border:1px solid rgba(169,102,73,.14);border-radius:16px;padding:16px 18px}
+.shell.mp .cj-rule b{display:block;font-size:14.5px;margin-bottom:3px}
+.shell.mp .cj-rule p{margin:0;font-size:13px;line-height:1.5;color:var(--muted)}
+.shell.mp .cj-steps ol{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;position:relative}
+.shell.mp .cj-steps ol::before{content:"";position:absolute;top:17px;left:18px;right:18px;height:2px;background:linear-gradient(90deg,var(--terracota-claro,#E3A784),rgba(227,167,132,.25))}
+.shell.mp .cj-steps li{position:relative}
+.shell.mp .cj-n{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--terracota,#A96649);color:#fff;font-weight:800;font-size:15px;font-family:'Red Hat Display',sans-serif;margin-bottom:12px;box-shadow:0 0 0 5px var(--blanco,#fff)}
+.shell.mp .cj-steps li b{display:block;font-size:14.5px;margin-bottom:4px}
+.shell.mp .cj-steps li p{margin:0;font-size:13px;line-height:1.5;color:var(--muted)}
+.shell.mp .cj-fix ul{list-style:none;margin:12px 0 0;padding:0}
+.shell.mp .cj-fix li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:13.5px}
+.shell.mp .cj-fix li:first-child{border-top:0}
+.shell.mp .cj-fix li span{color:var(--muted);text-align:right}
+@media(max-width:800px){.shell.mp .cj-rules{grid-template-columns:1fr;gap:10px}.shell.mp .cj-steps ol{grid-template-columns:1fr;gap:16px}.shell.mp .cj-steps ol::before{top:18px;bottom:18px;left:17px;right:auto;width:2px;height:auto;background:linear-gradient(180deg,var(--terracota-claro,#E3A784),rgba(227,167,132,.25))}.shell.mp .cj-steps li{padding-left:52px;min-height:36px}.shell.mp .cj-n{position:absolute;left:0;top:0;margin:0}.shell.mp .cj-fix li{flex-direction:column;gap:2px}.shell.mp .cj-fix li span{text-align:left}}
 
 </style>
 </head>
@@ -6065,28 +6052,21 @@ function dashVert(labels, vals) {
   }).join('')}</div>`;
 }
 
-/* Cómo canjear v2: mosaico de tarjetas (como la sección Comercios de la web), con menos texto */
+/* Cómo canjear v2: misma estructura que la original, con menos texto y más aire */
 function mCanjeV2() {
-  const step = (n, t, d, cls) => `<div class="cj-card cj-step ${cls || ''}"><span class="cj-n">${n}</span><h3>${t}</h3><p>${d}</p></div>`;
-  const stat = (num, lbl, cls) => `<div class="cj-card cj-stat ${cls || ''}"><span class="cj-num">${num}</span><p>${lbl}</p></div>`;
-  const help = `<div class="cj-card cj-help"><h3>¿Necesitás ayuda?</h3><p>Escribinos y te respondemos lo antes posible.</p><div class="cj-hb"><a class="btn sm btn-wa" target="_blank" rel="noopener" href="${typeof waHelpUrl === 'function' ? waHelpUrl() : '#'}">WhatsApp</a><a class="btn sec sm hc-mail" href="mailto:contactocafeteando@gmail.com">Mail</a></div></div>`;
+  const steps = [['El usuario pide su café', 'Junto con al menos un producto adicional que paga en tu local.'],
+    ['Te muestra la app', 'Elige tu local, toca «Canjear» y la app le pide tu código.'],
+    ['Le pasás tu código', 'Lo ves en Inicio. No lo dejes a la vista.'],
+    ['Confirmá «Canje exitoso»', 'Fondo en movimiento: si está quieto es una captura y no vale.']];
+  const fix = [['Fuera de horario', 'Solo se canjea en tus horarios.'], ['Cupo agotado', 'Se renueva mañana.'], ['Límite del usuario', 'Ya usó sus canjes del mes.'], ['Local oculto o pendiente', 'Revisá tu estado en Inicio.']];
   return `<div class="top"><div><h1>Cómo canjear</h1><p class="muted">Guía rápida para vos y tu equipo en el mostrador.</p></div><a class="btn sec sm" target="_blank" rel="noopener" href="https://drive.google.com/uc?export=download&id=1HftbJr6eTFOV5PPTSk_FJT8Hinb3duzx">Descargar guía en PDF</a></div>
-  <div class="cj-bento">
-    ${stat('1 café', 'por día para cada usuario, en tu horario y con cupo', 'cj-hot')}
-    ${step(1, 'Te pide su café', 'Junto con al menos un producto adicional, que paga en tu local. Cada usuario pide el suyo.', 'cj-w2')}
-    ${step(2, 'Abre la app', 'Elige tu local, toca «Canjear» y la app le pide tu código.', 'cj-w2')}
-    ${stat('+1', 'producto adicional que el usuario paga en cada canje')}
-    ${stat('0%', 'de comisión: Cafeteando no te cobra nada', 'cj-dark')}
-    ${step(3, 'Le pasás tu código', 'Está en Inicio. Dalo solo en ese momento y no lo dejes a la vista.', 'cj-w2')}
-    ${step(4, 'Ves «Canje exitoso»', 'La pantalla tiene un fondo en movimiento: si está quieta es una captura y no vale. Recién ahí le entregás su café.', 'cj-w3')}
-    <div class="cj-card cj-fix cj-w2"><h3>Si el canje no funciona</h3><ul>
-      <li><b>Fuera de horario</b><span>Solo se canjea dentro de tus horarios.</span></li>
-      <li><b>Cupo agotado</b><span>Se renueva mañana, o subilo en <a href="#" data-m="disp">Horarios y cupo</a>.</span></li>
-      <li><b>Límite del usuario</b><span>Ya usó sus canjes del mes.</span></li>
-      <li><b>Local oculto o pendiente</b><span>Revisá tu estado en Inicio.</span></li>
-    </ul></div>
-    ${help}
-  </div>`;
+  <div class="cj-rules">
+    <div class="cj-rule"><span class="qa-ic">${qSvg('canje', 20)}</span><div><b>¿Quién paga qué?</b><p>El café de la membresía va sin cargo. El usuario paga al menos un producto adicional. Sin comisiones.</p></div></div>
+    <div class="cj-rule"><span class="qa-ic">${qSvg('disp', 20)}</span><div><b>¿Se agotó el cupo?</b><p>Se renueva solo al día siguiente. Si pasa seguido, subilo en <a href="#" data-m="disp">Horarios y cupo</a>.</p></div></div>
+  </div>
+  <div class="card cj-steps"><h2>Paso a paso</h2><ol>${steps.map(([t, d], i) => `<li><span class="cj-n">${i + 1}</span><b>${t}</b><p>${d}</p></li>`).join('')}</ol></div>
+  <div class="cols"><div class="card cj-fix"><h2>Si el canje no funciona</h2><ul>${fix.map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ul></div>
+  <div class="card help-card"><span class="hc-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/></svg></span><h2>¿Necesitás ayuda?</h2><p class="muted" style="margin:4px 0 14px">Por WhatsApp te respondemos más rápido.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm btn-wa" target="_blank" rel="noopener" href="${typeof waHelpUrl === 'function' ? waHelpUrl() : '#'}">Escribinos por WhatsApp</a><a class="btn sec sm hc-mail" href="mailto:contactocafeteando@gmail.com">contactocafeteando@gmail.com</a></div></div></div>`;
 }
 
 (function pv2Wrap() {
