@@ -1594,6 +1594,12 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 .shell.mp .cj-bottom .help-card{display:flex;flex-direction:column;justify-content:center}
 .shell.mp .cj-bottom .help-card .btn{justify-content:center}
 @media(max-width:1000px){.shell.mp .cols.cj-bottom{grid-template-columns:1fr}}
+/* v2 · Tarjetas unificadas con el estilo de Reportes/Estadísticas: blancas, flotando, borde superior terracota (biselado) */
+.shell.mp .main .card:not(.help-card):not(.dsh){background:var(--blanco,#fff);border:0;border-top:3px solid var(--terracota-claro,#E3A784);border-radius:16px;box-shadow:0 1px 2px rgba(43,29,22,.04),0 4px 14px rgba(43,29,22,.05)}
+.shell.mp .main .card .card{box-shadow:none;border-top-width:2px}
+[data-theme=dark] .shell.mp .main .card:not(.help-card):not(.dsh){box-shadow:none}
+.shell.mp .qa a{background:var(--blanco,#fff);border:0;border-top:3px solid var(--terracota-claro,#E3A784);box-shadow:0 1px 2px rgba(43,29,22,.04),0 4px 14px rgba(43,29,22,.05)}
+.shell.mp .qa a:hover{box-shadow:0 2px 4px rgba(43,29,22,.05),0 10px 22px rgba(43,29,22,.09)}
 
 </style>
 </head>
