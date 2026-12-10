@@ -1528,6 +1528,23 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
  .shell.mp table{font-size:13px}
  .shell.mp .savebar{flex-wrap:wrap;gap:8px}
 }
+/* v2 · Estadísticas: KPIs sin ícono, más limpios */
+.shell.mp .dsh-head{margin-bottom:2px}
+.shell.mp .dsh-tiles{gap:14px;margin:20px 0 18px}
+.shell.mp .dsh-tile{min-width:0;background:var(--surface,#fff);border:1px solid rgba(42,26,18,.08);border-radius:16px;padding:18px 20px 16px;align-items:flex-start;text-align:left;box-shadow:0 1px 2px rgba(42,26,18,.04)}
+.shell.mp .dsh-ic{display:none}
+.shell.mp .dsh-tl{justify-content:flex-start;font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.01em}
+.shell.mp .dsh-vr{align-items:flex-start;width:100%}
+.shell.mp .dsh-v{font-size:38px;margin:6px 0 8px;color:var(--terracota-oscuro,#7e4a33)}
+.shell.mp .dsh-spark{margin:0 0 6px}
+.shell.mp .dsh-s,.shell.mp .dsh-d{text-align:left}
+.shell.mp .dsh-s{font-size:12.5px;color:var(--muted)}
+.shell.mp .dsh-d.up,.shell.mp .dsh-d.down{display:inline-block;margin-top:4px;padding:3px 9px;border-radius:99px;font-weight:600;font-size:11.5px;white-space:nowrap}
+.shell.mp .dsh-s{display:flex;flex-direction:column;align-items:flex-start}
+.shell.mp .dsh-d.up{background:rgba(46,125,80,.1)}
+.shell.mp .dsh-d.down{background:rgba(179,38,30,.08)}
+[data-theme=dark] .shell.mp .dsh-tile{background:transparent;border-color:var(--line);box-shadow:none}
+@media(max-width:700px){.shell.mp .dsh-tile{padding:14px;min-width:0}.shell.mp .dsh-d.up,.shell.mp .dsh-d.down{white-space:normal}.shell.mp .dsh-v{font-size:30px}.shell.mp .dsh-tiles{gap:10px}}
 
 </style>
 </head>
@@ -5939,8 +5956,17 @@ const PV2_TXT = [
   ['Si lo cargás, los usuarios lo ven en el perfil de tu cafetería dentro de la app. Podés cambiarlo cuando quieras.', 'Se ve en el perfil de tu local en la app.'],
   ['Podés elegir todas las que correspondan, para mostrar mejor qué ofrece tu espacio. Con una alcanza.', 'Elegí todas las que correspondan (con una alcanza).'],
   ['Si querés, sumá algo extra para todos los usuarios de Cafeteando, tengan o no membresía, por ejemplo un descuento en pastelería. Podés cargar más de uno. <b>Lo que escribas en cada beneficio es exactamente lo que va a figurar en la app</b>, junto a tu local: incluí ahí cualquier condición (días, límites, etc.).', 'Algo extra para todos los usuarios de Cafeteando, con o sin membresía (ej: 10% en pastelería). <b>Se muestra en la app tal cual lo escribas</b>: sumá las condiciones.'],
+  /* Estadísticas */
+  ['<p class="hint">Solo mostramos totales: nunca datos personales de los usuarios.</p>', ''],
+  ['<p class="muted" style="margin:4px 0 12px">Para consultar rápido. Sin datos personales de los usuarios.</p>', ''],
+  ['<p class="muted" style="margin:4px 0 12px">Para consultar rápido ante cualquier duda. No se muestran datos personales de los usuarios.</p>', ''],
+  ['Ya te conocían:', 'Volvieron:'],
+  ['Usuarios que ya te conocían', 'Usuarios que volvieron'],
+  ['usuarios que ya te conocían', 'usuarios que volvieron'],
+  ['% de los que te visitaron ya habían venido o repitieron', '% de los que te visitaron'],
+  ['▲ Nuevo respecto al período anterior', '▲ Nuevo vs. período anterior'],
 ];
-const pv2Txt = (h) => PV2_TXT.reduce((s, [a, b]) => s.split(a).join(b), h);
+const pv2Txt = (h) => PV2_TXT.reduce((s, [a, b]) => s.split(a).join(b), h).replace(/% vs\. \d+ días anteriores</g, '% vs. período anterior<');
 /* Numera las secciones de Horarios y cupo en el orden en que aparecen */
 const pv2Num = (h) => {
   h = h.replace(/<span class="ds-n">\d*<\/span>/g, '<span class="ds-n"></span>')
