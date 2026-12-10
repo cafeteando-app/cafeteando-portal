@@ -1469,6 +1469,10 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 /* Códigos: botón "Dar de baja" (contorno rojo, se rellena al pasar el mouse) */
 .btn.cod-del{background:transparent;color:var(--bad,#b3261e);border:1.5px solid var(--bad,#b3261e);box-shadow:none;display:inline-flex;align-items:center;gap:5px}
 .btn.cod-del:hover,.btn.cod-del:focus-visible{background:var(--bad,#b3261e);color:#fff}
+/* Horarios y cupo: las tarjetas no se estiran para igualar la otra columna */
+.cols.disp{align-items:start}
+.cols.disp>.stack{height:auto}
+.cols.disp>.stack:first-child>:first-child,.cols.disp>.stack:last-child>:last-child,.cols.disp>.stack>.card,.cols.disp>.stack>details{flex:none}
 
 </style>
 </head>
@@ -2605,10 +2609,10 @@ function mDisp(){return `<div class="top"><div><h1>Horarios y cupo</h1><p class=
  <div class="cols disp"><div class="stack"><div class="card"><h2><span class="ds-n">1</span>Días y horarios para canjes ${tip('Franja: el rango de horas en que los usuarios pueden canjear su café en tu local.')}</h2><p class="muted" style="margin:4px 0 14px">Son los horarios que ve la app para canjear. Elegí una franja por día, de al menos 4 horas seguidas.</p>
  ${sched.map((d,i)=>`<div class="week2"><b>${DAYS[i]}</b><button class="toggle ${d.on?'on':''}" data-ton="${i}"></button>
  <div class="rngs">${d.on?d.r.map((r,k)=>`<div class="rng">${tsel(r[0],`data-rin="${i},${k},0" aria-label="Hora de apertura, ${DAYS[i]}"`,T30.filter(t=>mins(t)<=1410-240))}<span>a</span>${tsel(r[1],`data-rin="${i},${k},1" aria-label="Hora de cierre, ${DAYS[i]}"`,T30.filter(t=>!r[0]||mins(t)-mins(r[0])>=240))}${d.r.length>1?`<button class="x" data-rdel="${i},${k}" title="Quitar franja">×</button>`:''}${rOk(r)||(!r[0]&&!r[1])?'':'<small class="err">Mínimo 4 hs seguidas</small>'}</div>`).join(''):'<span class="hint">Cerrado</span>'}</div>
- <span></span></div>`).join('')}</div>${typeof coffeeMenuCard==='function'?coffeeMenuCard():''}${typeof localMenuCard==='function'?localMenuCard():''}<details class="card fold" ${closuresList().length||window.__clOpen?'open':''}><summary><h2><span class="ds-n">3</span>Cierres especiales</h2></summary>${closuresHtml()}<div class="grid g3" style="margin-top:12px"><div><label for="cl_f">Desde</label><input id="cl_f" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div><label for="cl_t">Hasta</label><input id="cl_t" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div style="align-self:end"><button class="btn sec" data-cl-add>Agregar cierre</button></div></div><div class="ferr" id="cl_e" role="alert"></div><p class="hint" style="margin-top:8px">Para feriados o días puntuales. La app muestra tu local cerrado esos días y no permite canjes. Para un solo día, poné la misma fecha en "Desde" y "Hasta".</p><details class="pg"><summary>¿Cierre especial, pausa o interruptor? Cuál usar</summary>${pauseGuide()}</details></details></div><div class="stack">
+ <span></span></div>`).join('')}</div><details class="card fold" ${closuresList().length||window.__clOpen?'open':''}><summary><h2><span class="ds-n">3</span>Cierres especiales</h2></summary>${closuresHtml()}<div class="grid g3" style="margin-top:12px"><div><label for="cl_f">Desde</label><input id="cl_f" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div><label for="cl_t">Hasta</label><input id="cl_t" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div style="align-self:end"><button class="btn sec" data-cl-add>Agregar cierre</button></div></div><div class="ferr" id="cl_e" role="alert"></div><p class="hint" style="margin-top:8px">Para feriados o días puntuales. La app muestra tu local cerrado esos días y no permite canjes. Para un solo día, poné la misma fecha en "Desde" y "Hasta".</p><details class="pg"><summary>¿Cierre especial, pausa o interruptor? Cuál usar</summary>${pauseGuide()}</details></details></div><div class="stack">
  <div class="card"><h2><span class="ds-n">2</span>Cupo diario de cafés ${tip('Cupo: la cantidad máxima de cafés que entregás por día en canjes.')}</h2><br><div class="field" style="max-width:260px"><label>Cafés por día</label><input type="number" value="${Number.isInteger(cupo)?cupo:''}" placeholder="Ej: 10" min="${MIN_CUPO}" data-cupo style="${cupoOk()||!Number.isInteger(cupo)?'':'border-color:var(--bad-text)'}"><div class="hint" style="${cupoOk()?'':'color:var(--bad-text);font-weight:600'}">Mínimo obligatorio: ${MIN_CUPO} cafés por día. Recomendamos 10.</div></div>
  <p class="hint" style="margin-bottom:12px">Cada canje es un café. La variedad la elegís vos al momento del canje: acá solo indicás cuántos.</p><div class="note"><b>¿Qué pasa si se agota?</b> La app deja de ofrecer canjes en tu local hasta el día siguiente, cuando el cupo se renueva solo. Si cambiás el cupo, se aplica al instante y los canjes de hoy se respetan.</div></div>
- ${typeof takeAwayCard==='function'?takeAwayCard():''}
+ ${typeof coffeeMenuCard==='function'?coffeeMenuCard():''}${typeof takeAwayCard==='function'?takeAwayCard():''}${typeof localMenuCard==='function'?localMenuCard():''}
  ${extraCard()}
  </div></div>${typeof policyLegend==='function'?policyLegend():''}${saveBar('Guardar cambios')}`}
 
@@ -5098,6 +5102,7 @@ function mnavSave() {
     }
     navSave();
     mnavSave();
+    dsRenumber();
     return out;
   };
 })();
@@ -5106,6 +5111,12 @@ function mnavSave() {
 document.addEventListener('click', (e) => {
   if (e.target.closest && e.target.closest('[data-logout]')) { try { sessionStorage.removeItem(NAV_KEY); sessionStorage.removeItem(MNAV_KEY); } catch (err) { /* */ } }
 }, true);
+
+/* Horarios y cupo: las secciones se numeran solas en el orden en que aparecen (columna izquierda y después
+   derecha), así las que se suman (Café del canje, Modalidad, Menú) quedan numeradas sin huecos. */
+function dsRenumber() {
+  try { document.querySelectorAll('.cols.disp .ds-n').forEach((el, i) => { el.textContent = String(i + 1); }); } catch (e) { /* */ }
+}
 
 </script>
 <script>
@@ -5207,7 +5218,7 @@ function takeAwayCard() {
   }
   if (!TA.loaded || !TA.feature) return '';
   const row = (label, right) => `<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)"><span>${label}</span>${right}</div>`;
-  return `<div class="card" id="ta-card"><h2>Modalidad del canje ${tip('Cómo pueden recibir el café los usuarios en tu local.')}</h2>
+  return `<div class="card" id="ta-card"><h2><span class="ds-n"></span>Modalidad del canje ${tip('Cómo pueden recibir el café los usuarios en tu local.')}</h2>
     <p class="muted" style="margin:6px 0 10px">Elegí si además del consumo en el local querés ofrecer el café para llevar.</p>
     ${row('<b>Consumo en el local</b>', '<span class="badge b-aprobado" style="white-space:nowrap">Siempre activo</span>')}
     ${row(`<span><b>También ofrezco take away</b><span class="hint" style="display:block;margin-top:2px">${TA.on ? 'Activo: la app muestra «Take away» en la ficha de tu local.' : 'Desactivado: los usuarios solo pueden canjear para consumir en el local.'}</span></span>`, `<button type="button" class="toggle ${TA.on ? 'on' : ''}" data-ta-toggle aria-pressed="${TA.on}" aria-label="También ofrezco take away" ${TA.busy ? 'disabled' : ''}></button>`)}
@@ -5346,7 +5357,7 @@ function coffeeMenuCard() {
   /* "Otro" va en su propia fila, aparte de clásicos y con leche */
   const otherRow = `<div class="cm-row"><span class="cm-lbl">Otro café</span><div class="chips"><button type="button" class="chip ${st.otherOn ? 'on' : ''}" data-cm="otro" aria-pressed="${st.otherOn}">Otro</button></div></div>`;
   const ok = n >= 1 && !otherBad && !CM.busy;
-  return `<div class="card" id="cm-card"><h2>Café del canje ${CM.preview ? '<span class="badge b-borrador" style="vertical-align:middle" title="Solo lo ves vos: los locales todavía no ven esta sección">Vista previa</span> ' : ''}${tip('Los socios ven en la app qué cafés podés darles en el canje, así no piden uno que no tenés.')}</h2>
+  return `<div class="card" id="cm-card"><h2><span class="ds-n"></span>Café del canje ${CM.preview ? '<span class="badge b-borrador" style="vertical-align:middle" title="Solo lo ves vos: los locales todavía no ven esta sección">Vista previa</span> ' : ''}${tip('Los socios ven en la app qué cafés podés darles en el canje, así no piden uno que no tenés.')}</h2>
     <p class="muted" style="margin:4px 0 12px">Elegí qué cafés ofrecés a los socios en el canje. Podés elegir varios (mínimo uno). La app les va a mostrar esta lista en la ficha de tu local.</p>
     ${CM_LIST.map(col).join('')}${otherRow}
     ${st.otherOn ? `<div class="field" style="margin:12px 0 0;max-width:420px"><label for="cm_other">¿Qué otro café ofrecés?</label><input id="cm_other" maxlength="60" autocomplete="off" placeholder="Ej: Café de filtro, Chemex, Affogato" value="${esc(st.otherTxt)}" data-cm-other>${otherBad ? '<p class="hint" style="color:var(--danger,#b3261e)">Escribí el nombre del café.</p>' : ''}</div>` : ''}
@@ -5416,7 +5427,7 @@ function localMenuCard() {
   }
   if (!LM.loaded || !LM.feature) return '';
   const c = lmCur(), dirty = c.trim() !== (LM.url || ''), bad = !lmUrlOk(c);
-  return `<div class="card" id="lm-card"><h2>Menú del local ${LM.preview ? '<span class="badge b-borrador" style="vertical-align:middle" title="Solo lo ves vos: los locales todavía no ven esta sección">Vista previa</span> ' : ''}${tip('Los socios abren tu carta desde la ficha de tu local en la app, con el botón «Ver menú».')}</h2>
+  return `<div class="card" id="lm-card"><h2><span class="ds-n"></span>Menú del local ${LM.preview ? '<span class="badge b-borrador" style="vertical-align:middle" title="Solo lo ves vos: los locales todavía no ven esta sección">Vista previa</span> ' : ''}${tip('Los socios abren tu carta desde la ficha de tu local en la app, con el botón «Ver menú».')}</h2>
     <p class="muted" style="margin:4px 0 12px">Pegá el link de tu carta online (tu web, Google Drive, una carta QR, etc.). La app lo muestra en la ficha de tu local.</p>
     <div class="field" style="max-width:520px;margin:0"><label for="lm_url">Link de tu menú</label>
       <input id="lm_url" type="url" inputmode="url" maxlength="500" autocomplete="off" placeholder="https://..." value="${esc(c)}" data-lm-url>
