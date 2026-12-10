@@ -1553,6 +1553,18 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 .shell.mp .dsh-col.is-hoy small{color:var(--terracota-oscuro,#8f513a);font-weight:700}
 [data-theme=dark] .shell.mp .dsh-col.is-hoy small{color:var(--accent)}
 .shell.mp .pv2-upd{margin:4px 0 0;font-size:12.5px}
+/* v2 · Días y franjas: columnas verticales tipo píldora */
+.shell.mp .pv2-vb{display:flex;align-items:stretch;gap:10px;height:230px;margin-top:18px}
+.shell.mp .pv2-vc{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px}
+.shell.mp .pv2-vt{position:relative;flex:1;width:100%;max-width:46px;border-radius:99px;background:linear-gradient(180deg,rgba(227,167,132,.08),rgba(227,167,132,.22))}
+.shell.mp .pv2-vf{position:absolute;left:0;right:0;bottom:0;border-radius:99px;background:linear-gradient(180deg,rgba(227,167,132,.45),#E3A784)}
+.shell.mp .pv2-vc.hi .pv2-vf{background:linear-gradient(180deg,#C98663,var(--terracota-oscuro,#8F513A))}
+.shell.mp .pv2-vv{position:absolute;left:50%;transform:translateX(-50%);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#B9765A;color:#fff;font-size:12px;font-weight:700;box-shadow:0 3px 8px rgba(43,29,22,.18)}
+.shell.mp .pv2-vc.hi .pv2-vv{background:var(--terracota-oscuro,#8F513A)}
+.shell.mp .pv2-vl{font-size:12.5px;color:var(--muted);text-align:center;line-height:1.2}
+.shell.mp .pv2-vl small{display:block;font-size:10.5px}
+.shell.mp .pv2-vc.hi .pv2-vl{color:var(--ink);font-weight:700}
+@media(max-width:700px){.shell.mp .pv2-vb{gap:6px;height:200px}.shell.mp .pv2-vv{width:28px;height:28px;font-size:11px}.shell.mp .pv2-vl{font-size:11px}}
 
 </style>
 </head>
@@ -6015,7 +6027,18 @@ function pv2Subs(h) {
   return h;
 }
 
+/* Días con más visitas y Franjas horarias: columnas verticales redondeadas con el valor en una burbuja */
+function dashVert(labels, vals) {
+  const max = Math.max(1, ...vals), top = vals.indexOf(Math.max(...vals));
+  return `<div class="pv2-vb" role="img" aria-label="${labels.map((l, i) => l.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() + ': ' + vals[i]).join(', ')}">${labels.map((l, i) => {
+    const p = Math.round((vals[i] / max) * 100), hi = vals[i] && i === top;
+    return `<div class="pv2-vc ${hi ? 'hi' : ''}"><div class="pv2-vt"><i class="pv2-vf" style="height:${p}%"></i><b class="pv2-vv" style="bottom:min(calc(100% - 34px),max(0px,calc(${p}% - 17px)))">${vals[i]}</b></div><span class="pv2-vl">${l}</span></div>`;
+  }).join('')}</div>`;
+}
+
 (function pv2Wrap() {
+  const dashH0 = dashH;
+  dashH = function (labels, vals, hl) { return window.__pv2 && hl ? dashVert(labels, vals) : dashH0(labels, vals, hl); };
   const bars0 = dashBars;
   dashBars = function (S) { const h = bars0(S); return window.__pv2 ? pv2Hoy(h) : h; };
   const split0 = dSplit;
