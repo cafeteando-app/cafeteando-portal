@@ -1424,6 +1424,14 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 .qa-t{display:flex;flex-direction:column;gap:2px;min-width:0}
 .qa-sub{font-size:12px;color:var(--muted,#7a6a60);font-weight:500;line-height:1.3}
 
+/* Vista previa de la ficha al día con la app (10/12/2026) */
+.av-phn{position:absolute;right:12px;bottom:26px;background:#ffffffe6;color:#2A1A12;border-radius:99px;padding:5px 9px;font-weight:700;font-size:11px;display:flex;align-items:center;gap:4px;z-index:2}
+.av-nm .av-type{display:inline-block;font-style:normal;margin-top:4px;background:#2A1A12;color:#F2EEE5;border-radius:99px;padding:2px 8px;font-size:9.5px;font-weight:600}
+.av-nm .av-dist{color:#A96649;font-weight:600;margin-top:2px}
+.av-cm{margin-top:12px;background:#F2EEE5;border-radius:10px;padding:8px 10px}.av-cm b{display:block;color:#A96649;font-size:11px}.av-cm span{display:block;font-size:11.5px;color:#2A1A12;margin-top:2px}
+.av-desc{text-align:justify}
+.av-ob{margin-top:8px;border:1.5px solid #A96649;color:#A96649;text-align:center;border-radius:99px;padding:8px;font-weight:600;font-size:12.5px}
+
 </style>
 </head>
 <body>
@@ -1704,6 +1712,11 @@ const api = (() => {
         const pick = rows.find((x) => x.id === want) || rows[0] || null;
         return { ok: true, merchant: m.data, request: pick, requests: rows };
       } catch (e) { return { ok: false, error: errMsg(e) }; }
+    },
+
+    /* tipo de cafetería (especialidad/clasica) para la vista previa; solo se lee si el local está visible */
+    async cafeCategory(id) {
+      try { const r = await client.from('cafes').select('category').eq('id', id).maybeSingle(); return (r.data && r.data.category) || null; } catch (e) { return null; }
     },
 
     async uploadMedia(file, merchantId) {
@@ -2062,7 +2075,7 @@ async function liveHydrate(reqId) {
   if (!r.ok) { toast(r.error); return 'error'; }
   const m = r.merchant, q = r.request;
   if (!m || !q) { FD.ob_name = FD.r_name || (((api.user() || {}).user_metadata || {}).business_name) || ''; view = 'onb'; ob = 0; addrSel = null; addrText = ''; delete FD.ad_b; delete FD.ad_prov; mview = 'inicio'; return 'onb'; }
-  window.__histRaw = { acct: m.created_at, created: q.created_at, submitted: q.submitted_at, rid: q.id };
+  window.__histRaw = { acct: m.created_at, created: q.created_at, submitted: q.submitted_at, rid: q.id, cid: q.cafe_id || null };
   liveMerchantId = m.id; liveReqId = q.id; window.__avatar = m.avatar_url || '';
   try { localStorage.setItem('pc_cur_req', q.id); } catch (e) { /* ok */ }
   const p = q.payload || {};
@@ -2396,16 +2409,25 @@ function previewApp(){pvMode='detail';
  const now=new Date(),di=(now.getDay()+6)%7,d=sched[di],r=d&&d.on&&d.r[0];
  let hrs='Cerrado hoy',open=false;
  if(r){const nowm=now.getHours()*60+now.getMinutes(),tm=v=>{const[h,m]=v.split(':');return +h*60+ +m};open=nowm>=tm(r[0])&&nowm<tm(r[1]);hrs=(open?'Abierto':'Cerrado')+' · '+r[0]+' a '+r[1]+' hs'}
- const tags=[...svc].sort((a,b)=>a-b).map(i=>VAR[i]);
+ const X=typeof pvExtras==='function'?pvExtras():{};const tags=(X.ta?['Take away']:[]).concat([...svc].sort((a,b)=>a-b).map(i=>VAR[i]));
  const ben=(extra.items.map(x=>x.text).filter(Boolean)[0])||(status==='aprobado'?extra.pub[0]:'');
- const desc=((FD.cf_desc!==undefined?FD.cf_desc:'Tostadores de barrio. Café de especialidad, pastelería casera.')||'').trim()||'Un café de especialidad para disfrutar con calma: buena selección de granos, ambiente cálido y atención cercana. Ideal para trabajar, encontrarte con amigos o parar a tomar algo rico. Sumate a Cafeteando y descubrí tu próximo rincón favorito del barrio.';
- const th=[0,1,2].map(i=>photos[i]?`<span class="av-th" style="${photos[i].u?`background-image:url(${photos[i].u});background-size:cover;background-position:center`:''}"></span>`:'<span class="av-th"></span>').join('');
- return `<div class="av-hero" style="${hero?`background-image:url(${hero});background-size:cover;background-position:center`:''}"><span class="av-rb" style="left:12px">‹</span><span class="av-rb" style="right:44px">♡</span><span class="av-rb" style="right:12px">⇪</span><span class="av-pill"><i class="av-dot ${open?'':'off'}"></i>${hrs} ▾</span></div>
- <div class="av-panel"><div class="av-head">${lg(48,12)}<div class="av-nm"><b>${esc(nm)}</b><span>⌖ ${esc(addr)} · 220 m</span>${(()=>{const ig=api.live&&typeof igNorm==='function'?igNorm(FD.cf_insta):'';return ig?`<span class="av-igl"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg> @${esc(ig)}</span>`:''})()}</div><span class="av-sep"></span><div class="av-stock"><span class="av-sp">☕ ${Number.isInteger(cupo)?cupo+'/'+cupo:'—'}</span><small>canjes disponibles</small></div></div>
+ const desc=((FD.cf_desc!==undefined?FD.cf_desc:'Tostadores de barrio. Café de especialidad, pastelería casera.')||'').trim()||'Regalate una pausa activa y acercate a descubrir la propuesta de esta cafetería.';
+ const ig=api.live&&typeof igNorm==='function'?igNorm(FD.cf_insta):(FD.cf_insta||'').replace(/^@/,'');
+ return `<div class="av-hero" style="${hero?`background-image:url(${hero});background-size:cover;background-position:center`:''}"><span class="av-rb" style="left:12px">‹</span><span class="av-rb" style="right:44px">♡</span><span class="av-rb" style="right:12px">⇪</span><span class="av-pill"><i class="av-dot ${open?'':'off'}"></i>${hrs} ▾</span>${ph.length>1?`<span class="av-phn"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="3" width="14" height="14" rx="2"/><path d="M3 7v12a2 2 0 0 0 2 2h12"/></svg>${ph.length}</span>`:''}</div>
+ <div class="av-panel"><div class="av-head">${lg(48,12)}<div class="av-nm"><b>${esc(nm)}</b><em class="av-type">${X.tipo==='clasica'?'Clásica':'Especialidad'}</em><span>⌖ ${esc(addr)}</span><span class="av-dist">220 m</span></div><span class="av-sep"></span><div class="av-stock"><span class="av-sp">☕ ${Number.isInteger(cupo)?cupo+'/'+cupo:'—'}</span><small>canjes disponibles</small></div></div>
  ${tags.length?`<div class="av-tags">${tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
- ${ben?`<div class="av-ben"><b>${esc(ben)}</b><small>Exclusivo para miembros Cafeteando</small></div>`:''}
+ ${X.cafes&&X.cafes.length?`<div class="av-cm"><b>Cafés que podés canjear</b><span>${esc(X.cafes.join(' · '))}</span></div>`:''}
+ ${ben?`<div class="av-ben"><b>${esc(ben)}</b><small>Para todos los usuarios de Cafeteando</small></div>`:''}
  <p class="av-desc">${esc(desc)}</p>
- <div class="av-ths">${th}</div><div class="av-btn">Ir a Canjear</div></div>`}
+ <div class="av-btn">Ir a Canjear</div>${X.menu?'<div class="av-ob">▤ Ver menú</div>':''}${ig?'<div class="av-ob">◎ Instagram</div>':''}</div>`}
+/* Datos extra de la ficha (take away, cafés del canje, menú, tipo): se piden una vez por local y se refresca la vista previa */
+let PVX={rid:null};
+function pvExtras(){if(!api.live)return{cafes:(typeof CM_LIST!=='undefined'?['Espresso','Cortado','Latte']:[])};const h=window.__histRaw||{};if(!h.rid)return{};if(PVX.rid!==h.rid){PVX={rid:h.rid};const up=()=>{if(mview==='cafe')updatePreview()};
+  api._rpc('my_take_away',{p_request:h.rid}).then(r=>{if(r.ok&&r.data){PVX.ta=!!r.data.on;up()}});
+  api._rpc('my_coffee_menu',{p_request:h.rid}).then(r=>{if(r.ok&&r.data&&Array.isArray(r.data.items)){const nm={};(typeof CM_LIST!=='undefined'?CM_LIST:[]).forEach(([,it])=>it.forEach(([k,l])=>nm[k]=l));PVX.cafes=r.data.items.map(x=>String(x).startsWith('otro:')?String(x).slice(5).trim():(nm[x]||x)).filter(Boolean);up()}});
+  api._rpc('my_local_menu',{p_request:h.rid}).then(r=>{if(r.ok&&r.data){PVX.menu=r.data.url||'';up()}});
+  if(h.cid&&api.cafeCategory)api.cafeCategory(h.cid).then(c=>{if(c){PVX.tipo=c;up()}});}
+ return PVX}
 function updatePreview(){const e=document.getElementById('appPrev');if(e)e.innerHTML=previewApp()}
 let dirtyKey=null,dirtySnap=null;
 const dkey=()=>mview+':'+cur;
