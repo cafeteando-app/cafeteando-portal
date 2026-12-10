@@ -6067,7 +6067,7 @@ function mCanjeV2() {
     ['Te muestra la app', 'Elige tu local, toca «Canjear» y la app le pide tu código.'],
     ['Compartile tu código', 'Cuando ya pidió su producto adicional, pasale el código que ves en Inicio. Es privado: mejor no dejarlo a la vista.'],
     ['Canje exitoso', 'El usuario debe mostrarte la pantalla de éxito con el fondo en movimiento, como medida antifraude, ¡y listo!']];
-  const fix = [['Código incorrecto', 'Revisá que haya ingresado el código de este local.'], ['Se agotó tu cupo', 'Justo se completaron los cafés del día.'], ['Ya canjeó hoy', 'Es un café por día por usuario.'], ['Llegó a su límite del mes', 'Ya usó todos sus canjes del mes.'], ['Membresía inactiva', 'Por ejemplo, si no se pudo cobrar su cuota.'], ['No está en el local', 'La app pide estar a menos de 150 m de tu local.']];
+  const fix = [['Código incorrecto', 'Revisá que haya ingresado el código de este local.'], ['Ubicación', 'La app pide estar a menos de 150 m y con la ubicación activada.'], ['Se agotó el cupo', 'Justo se completaron los cafés del día.'], ['Sin conexión', 'El celular del usuario necesita internet para validar el canje.']];
   return `<div class="top"><div><h1>Cómo canjear</h1><p class="muted">Guía rápida para vos y tu equipo en el mostrador.</p></div><a class="btn sec sm" target="_blank" rel="noopener" href="https://drive.google.com/uc?export=download&id=1HftbJr6eTFOV5PPTSk_FJT8Hinb3duzx">Descargar guía en PDF</a></div>
   <div class="cj-rules">
     <div class="cj-rule"><span class="qa-ic">${qSvg('canje', 20)}</span><div><b>¿Quién paga qué?</b><p>El café de la membresía va sin cargo. El usuario paga al menos un producto adicional.</p></div></div>
