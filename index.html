@@ -1470,6 +1470,65 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 .btn.cod-del{background:transparent;color:var(--bad,#b3261e);border:1.5px solid var(--bad,#b3261e);box-shadow:none;display:inline-flex;align-items:center;gap:5px}
 .btn.cod-del:hover,.btn.cod-del:focus-visible{background:var(--bad,#b3261e);color:#fff}
 
+/* ===== Diseño v2 (vista previa): solo aplica con .shell.mp, que agrega js/99b-portal-v2.js ===== */
+/* Horarios y cupo: las tarjetas no se estiran para igualar la otra columna */
+.shell.mp .cols.disp{align-items:start}
+.shell.mp .cols.disp>.stack{height:auto}
+.shell.mp .cols.disp>.stack:first-child>:first-child,.shell.mp .cols.disp>.stack:last-child>:last-child,.shell.mp .cols.disp>.stack>.card,.shell.mp .cols.disp>.stack>details{flex:none}
+
+/* =====================================================================
+   Pulido v2 del panel del comercio (dic 2026): más limpio y sintético.
+   Solo afecta al panel del comercio (.shell.mp); el admin no cambia.
+   ===================================================================== */
+.shell.mp .main{--r:18px}
+/* Encabezado de cada sección */
+.shell.mp .top{margin-bottom:22px}
+.shell.mp .top h1{font-size:28px;letter-spacing:-.4px}
+.shell.mp .top p.muted{font-size:14.5px;max-width:62ch;margin-top:4px}
+/* Tarjetas: borde fino, sombra apenas, más aire */
+.shell.mp .card{border:1px solid color-mix(in srgb,var(--line) 75%,transparent);box-shadow:0 1px 2px rgba(43,29,22,.03),0 8px 24px -12px rgba(43,29,22,.10);padding:24px 26px;border-radius:18px}
+[data-theme=dark] .shell.mp .card{box-shadow:none}
+.shell.mp .card>h2,.shell.mp .card summary h2{font-size:16.5px;font-weight:700;letter-spacing:-.15px;display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+.shell.mp .card h2+p.muted,.shell.mp .card-sub{font-size:13.5px;margin:4px 0 16px!important;max-width:60ch}
+/* Números de sección: más livianos */
+.shell.mp .ds-n{width:22px;height:22px;font-size:11.5px;font-weight:800;background:color-mix(in srgb,var(--terracota) 18%,transparent);color:var(--terracota-oscuro);margin-right:9px;vertical-align:1px}
+/* Textos de ayuda y notas: discretos */
+.shell.mp .hint{font-size:12.5px;line-height:1.5}
+.shell.mp .note{background:color-mix(in srgb,var(--terracota) 6%,transparent);border-left:0;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.55;color:var(--ink)}
+.shell.mp .note b{color:var(--terracota)}
+/* Campos */
+.shell.mp input,.shell.mp select,.shell.mp textarea{background:var(--blanco);border:1px solid var(--line);border-radius:12px}
+.shell.mp input:hover,.shell.mp select:hover,.shell.mp textarea:hover{border-color:color-mix(in srgb,var(--terracota) 45%,var(--line))}
+.shell.mp .field label,.shell.mp label{font-weight:600;font-size:13px}
+/* Resumen de arriba (días / cafés / cierres) y KPIs */
+.shell.mp .ds-sum>div,.shell.mp .kpis>.card{border-radius:16px}
+/* Accesos rápidos de Inicio: más limpios */
+.shell.mp .qa a{border-radius:16px;border:1px solid color-mix(in srgb,var(--line) 75%,transparent);box-shadow:none;transition:border-color .15s,transform .15s,box-shadow .15s}
+.shell.mp .qa a:hover{border-color:var(--terracota-claro);transform:translateY(-1px);box-shadow:0 8px 20px -12px rgba(43,29,22,.25)}
+.shell.mp .qa-ic{border-radius:12px}
+/* Tablas: sin líneas pesadas */
+.shell.mp table th{font-size:11px;letter-spacing:.6px;color:var(--muted);font-weight:700;border-bottom:1px solid var(--line)}
+.shell.mp table td{border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.shell.mp table tr:last-child td{border-bottom:0}
+/* Desplegables dentro de tarjetas */
+.shell.mp details.pg>summary{font-size:13px}
+/* Espaciado entre tarjetas */
+.shell.mp .cols,.shell.mp .stack{gap:22px}
+
+/* ---------- Celular ---------- */
+@media(max-width:700px){
+ .shell.mp .top h1{font-size:23px}
+ .shell.mp .top p.muted{font-size:13.5px}
+ .shell.mp .card{padding:18px 16px;border-radius:16px}
+ .shell.mp .cols,.shell.mp .stack{gap:14px}
+ .shell.mp .ds-sum{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .shell.mp .ds-sum>div{padding:12px 10px}
+ .shell.mp .rng{flex-wrap:nowrap}
+ .shell.mp .rng select{min-width:0}
+ .shell.mp table{font-size:13px}
+ .shell.mp .savebar{flex-wrap:wrap;gap:8px}
+}
+
 </style>
 </head>
 <body>
@@ -5831,6 +5890,74 @@ document.addEventListener('change', async (e) => {
   if (c) c.dineIn = on;
   toast(`Listo: ${s.dataset.cdinen} ahora figura como ${on ? 'consumo en el local' : 'solo take away'} en la app.`);
 });
+
+</script>
+<script>
+/* ===== Diseño v2 del panel del comercio (VISTA PREVIA) =====
+   Solo se activa si app_config.portal_v2_feature = 'on' o si la cuenta está en
+   app_config.portal_v2_preview_emails (RPC portal_v2_enabled). Los demás locales ven el diseño actual.
+   - Agrega la clase .shell.mp (estilos "Pulido v2" en css/styles.css).
+   - Horarios y cupo equilibrado: izquierda Días + Cierres (+ Cupo si hay secciones nuevas), derecha el resto.
+   - Numera todas las secciones de Horarios y cupo en orden, incluidas Café, Modalidad y Menú.
+   - Textos más cortos.
+   Para publicarlo para todos: portal_v2_feature = 'on'. Después se puede pasar a los archivos base. */
+window.__pv2 = false;
+(function pv2Load() {
+  if (!api.live) { window.__pv2 = true; return; }
+  let tries = 0;
+  const go = () => {
+    api._rpc('portal_v2_enabled', {}).then((r) => {
+      if (r && r.ok) { const on = r.data === true; if (on !== window.__pv2) { window.__pv2 = on; try { render(); } catch (e) { /* */ } } }
+      else if (++tries < 3) setTimeout(go, 1500);
+    }).catch(() => { if (++tries < 3) setTimeout(go, 1500); });
+  };
+  go();
+})();
+
+function mDispV2(){
+ /* Izquierda: horarios y cierres (y el cupo, si a la derecha están las secciones nuevas); derecha: el resto.
+    Así la pantalla queda equilibrada. La numeración la pone dsRenumber() en el orden en que aparecen. */
+ const xtra=(typeof coffeeMenuCard==='function'?coffeeMenuCard():'')+(typeof takeAwayCard==='function'?takeAwayCard():'')+(typeof localMenuCard==='function'?localMenuCard():'');
+ const CUPO=`<div class="card"><h2><span class="ds-n"></span>Cupo diario de cafés ${tip('Cupo: la cantidad máxima de cafés que entregás por día en canjes.')}</h2><p class="muted card-sub">Cuántos cafés entregás por día en canjes.</p><div class="field" style="max-width:220px;margin-bottom:10px"><label>Cafés por día</label><input type="number" value="${Number.isInteger(cupo)?cupo:''}" placeholder="Ej: 10" min="${MIN_CUPO}" data-cupo style="${cupoOk()||!Number.isInteger(cupo)?'':'border-color:var(--bad-text)'}"><div class="hint" style="${cupoOk()?'':'color:var(--bad-text);font-weight:600'}">Mínimo ${MIN_CUPO}. Recomendamos 10.</div></div>
+ <p class="hint">Si se agota, la app deja de ofrecer canjes en tu local hasta mañana. Los cambios se aplican al instante y los canjes de hoy se respetan.</p></div>`;
+ return `<div class="top"><div><h1>Horarios y cupo</h1><p class="muted">Cuándo se puede canjear en tu local y cuántos cafés das por día. Los cambios se ven en la app al instante.</p></div></div>
+ ${dispSummary()}
+ <div class="cols disp"><div class="stack"><div class="card"><h2><span class="ds-n"></span>Días y horarios para canjes ${tip('Franja: el rango de horas en que los usuarios pueden canjear su café en tu local.')}</h2><p class="muted card-sub">Una franja por día, de al menos 4 horas seguidas.</p>
+ ${sched.map((d,i)=>`<div class="week2"><b>${DAYS[i]}</b><button class="toggle ${d.on?'on':''}" data-ton="${i}"></button>
+ <div class="rngs">${d.on?d.r.map((r,k)=>`<div class="rng">${tsel(r[0],`data-rin="${i},${k},0" aria-label="Hora de apertura, ${DAYS[i]}"`,T30.filter(t=>mins(t)<=1410-240))}<span>a</span>${tsel(r[1],`data-rin="${i},${k},1" aria-label="Hora de cierre, ${DAYS[i]}"`,T30.filter(t=>!r[0]||mins(t)-mins(r[0])>=240))}${d.r.length>1?`<button class="x" data-rdel="${i},${k}" title="Quitar franja">×</button>`:''}${rOk(r)||(!r[0]&&!r[1])?'':'<small class="err">Mínimo 4 hs seguidas</small>'}</div>`).join(''):'<span class="hint">Cerrado</span>'}</div>
+ <span></span></div>`).join('')}</div><details class="card fold" ${closuresList().length||window.__clOpen?'open':''}><summary><h2><span class="ds-n"></span>Cierres especiales</h2></summary>${closuresHtml()}<div class="grid g3" style="margin-top:12px"><div><label for="cl_f">Desde</label><input id="cl_f" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div><label for="cl_t">Hasta</label><input id="cl_t" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div style="align-self:end"><button class="btn sec" data-cl-add>Agregar cierre</button></div></div><div class="ferr" id="cl_e" role="alert"></div><p class="hint" style="margin-top:8px">Feriados o días puntuales: la app muestra tu local cerrado. Para un solo día, repetí la fecha.</p><details class="pg"><summary>¿Cierre especial, pausa o interruptor? Cuál usar</summary>${pauseGuide()}</details></details>${xtra?CUPO:''}</div><div class="stack">${xtra||CUPO}${extraCard()}</div></div>${typeof policyLegend==='function'?policyLegend():''}${saveBar('Guardar cambios')}`}
+
+/* Textos más cortos (viejo → nuevo). Se aplican sobre el HTML del panel solo en v2. */
+const PV2_TXT = [
+  ['Activado: tu local figura en la aplicación y los usuarios pueden realizar sus canjes.', 'Tu local está visible en la app y recibe canjes.'],
+  ['Desactivado: tu local no figura en la aplicación y no puede recibir canjes.', 'Tu local no aparece en la app y no recibe canjes.'],
+  ['Usalo solo para <b>imprevistos</b>. Para tus días y horarios de siempre, usá <a style="cursor:pointer" data-m="disp">Horarios y cupo</a>. Después de cada cambio, el interruptor se bloquea 5 minutos para que tu local no aparezca y desaparezca de la app y los usuarios no se confundan.', 'Solo para <b>imprevistos</b>. Tus horarios de siempre van en <a style="cursor:pointer" data-m="disp">Horarios y cupo</a>. Después de cada cambio se bloquea 5 minutos.'],
+  ['Para consultar rápido ante cualquier duda. No se muestran datos personales de los usuarios.', 'Para consultar rápido. Sin datos personales de los usuarios.'],
+  ['1 café de especialidad</td>', '1 café</td>'],
+  ['La primera foto es la que se ve en las recomendaciones y en la portada de tu local en la app. Podés usar las flechas para reordenarlas.', 'La primera foto es la portada de tu local en la app. Ordenalas con las flechas.'],
+  ['Máximo 200 caracteres. Es lo que ven los usuarios en el perfil de tu cafetería. Podés dejarla vacía.', 'Hasta 200 caracteres. Se ve en el perfil de tu local.'],
+  ['Si lo cargás, los usuarios lo ven en el perfil de tu cafetería dentro de la app. Podés cambiarlo cuando quieras.', 'Se ve en el perfil de tu local en la app.'],
+  ['Podés elegir todas las que correspondan, para mostrar mejor qué ofrece tu espacio. Con una alcanza.', 'Elegí todas las que correspondan (con una alcanza).'],
+  ['Si querés, sumá algo extra para todos los usuarios de Cafeteando, tengan o no membresía, por ejemplo un descuento en pastelería. Podés cargar más de uno. <b>Lo que escribas en cada beneficio es exactamente lo que va a figurar en la app</b>, junto a tu local: incluí ahí cualquier condición (días, límites, etc.).', 'Algo extra para todos los usuarios de Cafeteando, con o sin membresía (ej: 10% en pastelería). <b>Se muestra en la app tal cual lo escribas</b>: sumá las condiciones.'],
+];
+const pv2Txt = (h) => PV2_TXT.reduce((s, [a, b]) => s.split(a).join(b), h);
+/* Numera las secciones de Horarios y cupo en el orden en que aparecen */
+const pv2Num = (h) => {
+  h = h.replace(/<span class="ds-n">\d*<\/span>/g, '<span class="ds-n"></span>')
+    .replace(/<h2>(Café del canje|Modalidad del canje|Menú del local)/g, '<h2><span class="ds-n"></span>$1');
+  let n = 0;
+  return h.replace(/<span class="ds-n"><\/span>/g, () => `<span class="ds-n">${++n}</span>`);
+};
+
+(function pv2Wrap() {
+  const disp0 = mDisp;
+  mDisp = function () { return window.__pv2 ? pv2Num(mDispV2()) : disp0(); };
+  const merch0 = merchV;
+  merchV = function () {
+    const h = merch0.apply(this, arguments);
+    return window.__pv2 ? pv2Txt(h.replace('<div class="shell">', '<div class="shell mp">')) : h;
+  };
+})();
 
 </script>
 </body>
