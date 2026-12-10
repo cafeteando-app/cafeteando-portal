@@ -1552,6 +1552,7 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 .shell.mp .dsh-col.is-hoy{background:rgba(227,167,132,.16);border-radius:6px 6px 0 0}
 .shell.mp .dsh-col.is-hoy small{color:var(--terracota-oscuro,#8f513a);font-weight:700}
 [data-theme=dark] .shell.mp .dsh-col.is-hoy small{color:var(--accent)}
+.shell.mp .pv2-upd{margin:4px 0 0;font-size:12.5px}
 
 </style>
 </head>
@@ -6003,6 +6004,17 @@ function pv2Hoy(h) {
   return h.slice(0, i) + t;
 }
 
+/* Subtítulos: Inicio (bajo el saludo) y Estadísticas (+ hora de actualización de los datos) */
+function pv2Subs(h) {
+  if (mview === 'inicio') h = h.replace(/(<h1>(?:Buen día|Buenas tardes|Buenas noches),[^<]*<\/h1>)/, '$1<p class="muted">Tu día en Cafeteando y cómo viene el mes.</p>');
+  if (mview === 'stats') {
+    let upd = '';
+    try { const D = DASH.cache[dashKey()]; if (D && D._at) { const d = new Date(D._at), hh = d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }); upd = `<p class="hint pv2-upd">Actualizado ${d.toDateString() === new Date().toDateString() ? 'hoy' : 'el ' + d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })} a las ${hh}</p>`; } } catch (e) { /* */ }
+    h = h.replace(/<p class="muted">Cómo te visitan los usuarios de Cafeteando en esta sucursal \([^)]*\)\.<\/p>/, '<p class="muted">Cómo le va a tu local con Cafeteando.</p>' + upd);
+  }
+  return h;
+}
+
 (function pv2Wrap() {
   const bars0 = dashBars;
   dashBars = function (S) { const h = bars0(S); return window.__pv2 ? pv2Hoy(h) : h; };
@@ -6013,7 +6025,7 @@ function pv2Hoy(h) {
   const merch0 = merchV;
   merchV = function () {
     const h = merch0.apply(this, arguments);
-    return window.__pv2 ? pv2Txt(h.replace('<div class="shell">', '<div class="shell mp">')) : h;
+    return window.__pv2 ? pv2Subs(pv2Txt(h.replace('<div class="shell">', '<div class="shell mp">'))) : h;
   };
 })();
 
