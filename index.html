@@ -1600,6 +1600,34 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 [data-theme=dark] .shell.mp .main .card:not(.help-card):not(.dsh){box-shadow:none}
 .shell.mp .qa a{background:var(--blanco,#fff);border:0;border-top:3px solid var(--terracota-claro,#E3A784);box-shadow:0 1px 2px rgba(43,29,22,.04),0 4px 14px rgba(43,29,22,.05)}
 .shell.mp .qa a:hover{box-shadow:0 2px 4px rgba(43,29,22,.05),0 10px 22px rgba(43,29,22,.09)}
+/* v2 · Resumen de Horarios y cupo: como los KPI de Estadísticas (sin ícono, centrado, biselado) */
+.shell.mp .ds-sum{gap:14px;margin:0 0 18px}
+.shell.mp .ds-sum>div{flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:2px;padding:16px 14px 14px;background:var(--blanco,#fff);border:0;border-top:3px solid var(--terracota-claro,#E3A784);border-radius:16px;box-shadow:0 1px 2px rgba(43,29,22,.04),0 4px 14px rgba(43,29,22,.05)}
+.shell.mp .ds-sum .qa-ic{display:none}
+.shell.mp .ds-sum b{font-size:32px;line-height:1.1;color:var(--terracota-oscuro,#8F513A)}
+.shell.mp .ds-sum small{font-size:13px}
+[data-theme=dark] .shell.mp .ds-sum>div{box-shadow:none}
+@media(max-width:700px){.shell.mp .ds-sum{gap:8px}.shell.mp .ds-sum>div{padding:12px 8px 10px;align-items:center}.shell.mp .ds-sum b{font-size:24px}.shell.mp .ds-sum small{font-size:11.5px}}
+
+/* Estadísticas v2: Canjes por día más chico, un color, y desglose al lado */
+.shell.mp .pv2-chrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-bottom:16px;align-items:stretch}
+.shell.mp .pv2-chrow>.dsh-chart{margin-bottom:0}
+.shell.mp .pv2-chrow>.dsh-chart:only-child{grid-column:1/-1}
+.shell.mp .pv2-bars{height:120px;margin:10px 0 24px}
+.shell.mp .pv2-bar{width:100%;max-width:18px;min-height:2px;border-radius:6px 6px 2px 2px;background:var(--terracota-claro,#E3A784)}
+.shell.mp .pv2-who{display:flex;flex-direction:column;gap:10px}
+.shell.mp .pv2-who .hint{margin:-4px 0 2px}
+.shell.mp .pv2-wr{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--crema-clara,#FBF7F1)}
+.shell.mp .pv2-wr>i{width:10px;height:10px;border-radius:50%;flex:none}
+.shell.mp .pv2-wr>i.nw{background:#E3A784}
+.shell.mp .pv2-wr>i.rt{background:var(--terracota-oscuro,#8F513A)}
+.shell.mp .pv2-wr>div{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.shell.mp .pv2-wr b{font-size:22px;color:var(--terracota-oscuro,#8F513A)}
+.shell.mp .pv2-wr span{font-size:13px;color:var(--muted)}
+.shell.mp .pv2-wr em{font-style:normal;font-weight:700;font-size:14px;color:var(--muted)}
+[data-theme=dark] .shell.mp .pv2-wr{background:rgba(255,255,255,.05)}
+[data-theme=dark] .shell.mp .pv2-wr b{color:var(--accent)}
+@media(max-width:860px){.shell.mp .pv2-chrow{grid-template-columns:1fr}.shell.mp .pv2-bars{height:110px}}
 
 </style>
 </head>
@@ -6088,13 +6116,29 @@ function mCanjeV2() {
   <div class="card help-card"><span class="hc-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/></svg></span><h2>¿Necesitás ayuda?</h2><p class="muted" style="margin:4px 0 14px">Por WhatsApp te respondemos más rápido.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm btn-wa" target="_blank" rel="noopener" href="${typeof waHelpUrl === 'function' ? waHelpUrl() : '#'}">Escribinos por WhatsApp</a><a class="btn sec sm hc-mail" href="mailto:contactocafeteando@gmail.com">contactocafeteando@gmail.com</a></div></div></div>`;
 }
 
+/* Canjes por día v2: barras de un solo color, más bajas, y al lado el desglose nuevos / volvieron */
+function pv2Bars(S) {
+  const tot = S.reduce((a, x) => a + x.n, 0);
+  if (!tot) return emptyM('Todavía no hubo canjes en este período', 'Cuando los usuarios empiecen a visitarte, acá vas a ver cómo evolucionan día a día.');
+  const max = Math.max(1, ...S.map((x) => x.n)), step = S.length > 45 ? 14 : S.length > 14 ? 5 : 1;
+  const f = (s) => { const [, m, d] = String(s).split('-'); return d + '/' + m; };
+  const nw = S.reduce((a, x) => a + Math.min(x.nw || 0, x.n), 0), rt = tot - nw, p = dPct(nw, tot);
+  const bars = `<div class="dsh-bars pv2-bars ${S.length > 14 ? 'dense' : ''}" role="img" aria-label="Canjes por día">${S.map((x, i) => `<div class="dsh-col" title="${f(x.d)}: ${x.n} canje${x.n === 1 ? '' : 's'}"><span class="dsh-cv">${x.n || ''}</span><div class="pv2-bar" style="height:${Math.round((x.n / max) * 100)}%"></div><small>${i % step === 0 || i === S.length - 1 ? f(x.d) : ''}</small></div>`).join('')}</div>`;
+  /* el </div> que sigue cierra .pv2-who: dashHtml cierra .dsh-chart justo después de las barras */
+  return pv2Hoy(bars) + `</div><div class="dsh-box pv2-who"><h3>¿Quiénes canjearon?</h3><p class="hint">Del total de ${dNum(tot)} canje${tot === 1 ? '' : 's'} del período</p>
+    <div class="pv2-wr"><i class="nw"></i><div><b>${dNum(nw)}</b><span>Primer canje en tu local</span></div><em>${p}%</em></div>
+    <div class="pv2-wr"><i class="rt"></i><div><b>${dNum(rt)}</b><span>De usuarios que volvieron</span></div><em>${100 - p}%</em></div>`;
+}
+
 (function pv2Wrap() {
   const canje0 = mCanje;
   mCanje = function () { return window.__pv2 ? mCanjeV2() : canje0(); };
   const dashH0 = dashH;
   dashH = function (labels, vals, hl) { return window.__pv2 && hl ? dashVert(labels, vals) : dashH0(labels, vals, hl); };
   const bars0 = dashBars;
-  dashBars = function (S) { const h = bars0(S); return window.__pv2 ? pv2Hoy(h) : h; };
+  dashBars = function (S) { return window.__pv2 ? pv2Bars(S) : bars0(S); };
+  const dash0 = dashHtml;
+  dashHtml = function () { const h = dash0(); return window.__pv2 ? h.replace('<div class="dsh-chart">', '<div class="pv2-chrow"><div class="dsh-chart">').replace('<div class="dsh-grid">', '</div><div class="dsh-grid">') : h; };
   const split0 = dSplit;
   dSplit = function (K) { return window.__pv2 ? '' : split0(K); }; /* v2: sin el bloque, repetía la tarjeta "Usuarios que volvieron" (dSplitV2 queda por si se quiere volver) */
   const disp0 = mDisp;
