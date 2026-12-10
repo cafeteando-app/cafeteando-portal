@@ -2529,7 +2529,7 @@ function mDisp(){return `<div class="top"><div><h1>Horarios y cupo</h1><p class=
  <div class="cols disp"><div class="stack"><div class="card"><h2><span class="ds-n">1</span>Días y horarios para canjes ${tip('Franja: el rango de horas en que los usuarios pueden canjear su café en tu local.')}</h2><p class="muted" style="margin:4px 0 14px">Son los horarios que ve la app para canjear. Elegí una franja por día, de al menos 4 horas seguidas.</p>
  ${sched.map((d,i)=>`<div class="week2"><b>${DAYS[i]}</b><button class="toggle ${d.on?'on':''}" data-ton="${i}"></button>
  <div class="rngs">${d.on?d.r.map((r,k)=>`<div class="rng">${tsel(r[0],`data-rin="${i},${k},0" aria-label="Hora de apertura, ${DAYS[i]}"`,T30.filter(t=>mins(t)<=1410-240))}<span>a</span>${tsel(r[1],`data-rin="${i},${k},1" aria-label="Hora de cierre, ${DAYS[i]}"`,T30.filter(t=>!r[0]||mins(t)-mins(r[0])>=240))}${d.r.length>1?`<button class="x" data-rdel="${i},${k}" title="Quitar franja">×</button>`:''}${rOk(r)||(!r[0]&&!r[1])?'':'<small class="err">Mínimo 4 hs seguidas</small>'}</div>`).join(''):'<span class="hint">Cerrado</span>'}</div>
- <span></span></div>`).join('')}</div>${typeof coffeeMenuCard==='function'?coffeeMenuCard():''}<details class="card fold" ${closuresList().length||window.__clOpen?'open':''}><summary><h2><span class="ds-n">3</span>Cierres especiales</h2></summary>${closuresHtml()}<div class="grid g3" style="margin-top:12px"><div><label for="cl_f">Desde</label><input id="cl_f" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div><label for="cl_t">Hasta</label><input id="cl_t" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div style="align-self:end"><button class="btn sec" data-cl-add>Agregar cierre</button></div></div><div class="ferr" id="cl_e" role="alert"></div><p class="hint" style="margin-top:8px">Para feriados o días puntuales. La app muestra tu local cerrado esos días y no permite canjes. Para un solo día, poné la misma fecha en "Desde" y "Hasta".</p><details class="pg"><summary>¿Cierre especial, pausa o interruptor? Cuál usar</summary>${pauseGuide()}</details></details></div><div class="stack">
+ <span></span></div>`).join('')}</div>${typeof coffeeMenuCard==='function'?coffeeMenuCard():''}${typeof localMenuCard==='function'?localMenuCard():''}<details class="card fold" ${closuresList().length||window.__clOpen?'open':''}><summary><h2><span class="ds-n">3</span>Cierres especiales</h2></summary>${closuresHtml()}<div class="grid g3" style="margin-top:12px"><div><label for="cl_f">Desde</label><input id="cl_f" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div><label for="cl_t">Hasta</label><input id="cl_t" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div style="align-self:end"><button class="btn sec" data-cl-add>Agregar cierre</button></div></div><div class="ferr" id="cl_e" role="alert"></div><p class="hint" style="margin-top:8px">Para feriados o días puntuales. La app muestra tu local cerrado esos días y no permite canjes. Para un solo día, poné la misma fecha en "Desde" y "Hasta".</p><details class="pg"><summary>¿Cierre especial, pausa o interruptor? Cuál usar</summary>${pauseGuide()}</details></details></div><div class="stack">
  <div class="card"><h2><span class="ds-n">2</span>Cupo diario de cafés ${tip('Cupo: la cantidad máxima de cafés que entregás por día en canjes.')}</h2><br><div class="field" style="max-width:260px"><label>Cafés por día</label><input type="number" value="${Number.isInteger(cupo)?cupo:''}" placeholder="Ej: 10" min="${MIN_CUPO}" data-cupo style="${cupoOk()||!Number.isInteger(cupo)?'':'border-color:var(--bad-text)'}"><div class="hint" style="${cupoOk()?'':'color:var(--bad-text);font-weight:600'}">Mínimo obligatorio: ${MIN_CUPO} cafés por día. Recomendamos 10.</div></div>
  <p class="hint" style="margin-bottom:12px">Cada canje es un café. La variedad la elegís vos al momento del canje: acá solo indicás cuántos.</p><div class="note"><b>¿Qué pasa si se agota?</b> La app deja de ofrecer canjes en tu local hasta el día siguiente, cuando el cupo se renueva solo. Si cambiás el cupo, se aplica al instante y los canjes de hoy se respetan.</div></div>
  ${typeof takeAwayCard==='function'?takeAwayCard():''}
@@ -5288,6 +5288,72 @@ document.addEventListener('click', async (e) => {
   if (!r.ok) { render(); toast(/FEATURE_OFF/.test(r.error || '') ? 'Esta opción todavía no está disponible.' : /MENU_EMPTY/.test(r.error || '') ? 'Elegí al menos un café.' : /OTHER_EMPTY/.test(r.error || '') ? 'Escribí qué otro café ofrecés.' : (r.error || 'No pudimos guardar. Probá de nuevo.')); return; }
   CM.saved = (r.data && r.data.items) || st.items; CM.sel = null; CM.other = null; render();
   toast('Listo: guardamos los cafés que ofrecés en el canje.');
+});
+
+</script>
+<script>
+/* ===== Menú del local (Horarios y cupo → "Menú del local") =====
+   EN PREPARACIÓN: solo aparece si Cafeteando lo publica (app_config.local_menu_feature = 'on')
+   o para las cuentas de vista previa (app_config.local_menu_preview_emails). Los locales no la ven.
+   El comercio pega el link de su carta online; se guarda en cafes."menuUrl" para que la app
+   muestre "Ver menú" en la ficha del local. */
+let LM = { rid: null, loaded: false, feature: false, preview: true, url: '', draft: null, busy: false };
+const lmCur = () => (LM.draft != null ? LM.draft : (LM.url || ''));
+const lmUrlOk = (u) => !u.trim() || /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(u.trim());
+const lmBtnOk = () => { const c = lmCur(); return c.trim() !== (LM.url || '') && lmUrlOk(c) && !LM.busy; };
+
+function localMenuCard() {
+  if (!api.live) return '';
+  const rid = (window.__histRaw || {}).rid;
+  if (!rid) return '';
+  if (LM.rid !== rid) {
+    LM = { rid, loaded: false, feature: false, preview: true, url: '', draft: null, busy: false };
+    api._rpc('my_local_menu', { p_request: rid }).then((r) => {
+      if (LM.rid !== rid || !r.ok || !r.data) return;
+      LM.feature = !!r.data.feature; LM.preview = r.data.preview !== false; LM.url = r.data.url || ''; LM.loaded = true;
+      if (LM.feature && mview === 'disp') render();
+    });
+  }
+  if (!LM.loaded || !LM.feature) return '';
+  const c = lmCur(), dirty = c.trim() !== (LM.url || ''), bad = !lmUrlOk(c);
+  return `<div class="card" id="lm-card"><h2>Menú del local ${LM.preview ? '<span class="badge b-borrador" style="vertical-align:middle" title="Solo lo ves vos: los locales todavía no ven esta sección">Vista previa</span> ' : ''}${tip('Los socios abren tu carta desde la ficha de tu local en la app, con el botón «Ver menú».')}</h2>
+    <p class="muted" style="margin:4px 0 12px">Pegá el link de tu carta online (tu web, Google Drive, una carta QR, etc.). La app lo muestra en la ficha de tu local.</p>
+    <div class="field" style="max-width:520px;margin:0"><label for="lm_url">Link de tu menú</label>
+      <input id="lm_url" type="url" inputmode="url" maxlength="500" autocomplete="off" placeholder="https://..." value="${esc(c)}" data-lm-url>
+      <p class="hint" id="lm_err" style="color:var(--danger,#b3261e);${bad ? '' : 'display:none'}">Revisá el link: tiene que empezar con https://</p></div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn sm" data-lm-save ${lmBtnOk() ? '' : 'disabled style="opacity:.4;cursor:not-allowed"'}>${LM.busy ? 'Guardando…' : 'Guardar'}</button>
+    ${LM.url && !dirty ? `<a class="btn sec sm" href="${esc(LM.url)}" target="_blank" rel="noopener">Probar link</a>` : ''}
+    <span class="hint" id="lm_st">${dirty ? 'Sin guardar' : (LM.url ? 'Guardado: la app muestra «Ver menú» en tu ficha' : 'Todavía no cargaste tu menú')}</span></div></div>`;
+}
+
+/* escribir el link sin perder el foco: solo se actualizan el botón y los avisos */
+document.addEventListener('input', (e) => {
+  const i = e.target.closest && e.target.closest('[data-lm-url]');
+  if (!i) return;
+  LM.draft = i.value;
+  const b = document.querySelector('[data-lm-save]'), ok = lmBtnOk();
+  if (b) { b.disabled = !ok; b.style.opacity = ok ? '' : '.4'; b.style.cursor = ok ? '' : 'not-allowed'; }
+  const er = document.getElementById('lm_err'); if (er) er.style.display = lmUrlOk(i.value) ? 'none' : '';
+  const st = document.getElementById('lm_st'); if (st) st.textContent = i.value.trim() !== (LM.url || '') ? 'Sin guardar' : (LM.url ? 'Guardado' : '');
+});
+
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest && e.target.closest('[data-lm-save]');
+  if (!b || b.disabled || LM.busy) return;
+  e.preventDefault();
+  const u = lmCur().trim();
+  if (!lmUrlOk(u)) { toast('Revisá el link: tiene que empezar con https://'); return; }
+  LM.busy = true; render();
+  const r = await api._rpc('set_my_local_menu', { p_request: LM.rid, p_url: u || null });
+  LM.busy = false;
+  if (!r.ok) {
+    const m = r.error || '';
+    render();
+    toast(/FEATURE_OFF/.test(m) ? 'Esta opción todavía no está disponible.' : /BAD_URL/.test(m) ? 'Revisá el link: tiene que empezar con https://' : (m || 'No pudimos guardar. Probá de nuevo.'));
+    return;
+  }
+  LM.url = (r.data && r.data.url) || ''; LM.draft = null; render();
+  toast(LM.url ? 'Listo: guardamos tu menú. La app lo muestra en la ficha de tu local.' : 'Listo: sacamos el menú de tu ficha.');
 });
 
 </script>
