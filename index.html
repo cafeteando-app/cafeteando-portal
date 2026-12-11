@@ -6513,8 +6513,8 @@ function pv2InicioPre() {
   if (status === 'correccion') h = h.replace('Cafeteando te pidió correcciones', 'Nos falta un detalle para aprobar tu local').replace(/Cuando hagas los ajustes que te comentamos, reenviá tu solicitud y la revisamos enseguida\. Mensaje del equipo: («[\s\S]*?»)/, '$1 Cuando hagas el ajuste, reenviá tu solicitud y la revisamos enseguida.');
   h = h.replace(/(<div class="hero-main">[\s\S]*?<p class="muted">[\s\S]*?<\/p>)/, '$1' + pv2Journey());
   const next = status === 'pendiente'
-    ? [['Firmás las condiciones', 'Cuando lo aprobemos, entrás acá y las firmás desde este panel.'], ['Recibís tu código', 'Con la firma tu local aparece en la app y ya podés recibir canjes.']]
-    : [['Lo revisamos', 'Cuando lo envíes, lo revisamos en 2 a 3 días hábiles y te avisamos por email.'], ['Firmás las condiciones', 'Si está todo bien, las firmás desde este panel.'], ['Recibís tu código', 'Tu local aparece en la app y ya podés recibir canjes.']];
+    ? [['Firmás las condiciones', 'Cuando lo aprobemos, entrás acá y las firmás desde este panel.'], ['Recibís tu código de canje', 'Con la firma te damos un número de 5 dígitos: el socio lo carga en la app para canjear su café. Desde ese momento tu local aparece en la app.']]
+    : [['Lo revisamos', 'Cuando lo envíes, lo revisamos en 2 a 3 días hábiles y te avisamos por email.'], ['Firmás las condiciones', 'Si está todo bien, las firmás desde este panel.'], ['Recibís tu código de canje', 'Es un número de 5 dígitos que el socio carga en la app para canjear su café. Desde ese momento tu local aparece en la app.']];
   return `<div class="top"><div><h1>${hi(new Date().getHours())}, ${esc(bizName())}</h1><p class="muted">${sub}</p></div></div>
   <div class="pv2-start">${h}</div>
   <div class="card pv2-next"><h2>Qué pasa después</h2><ol>${next.map(([t, x], i) => `<li><i>${i + 1}</i><div><b>${t}</b><p>${x}</p></div></li>`).join('')}</ol></div>`;
