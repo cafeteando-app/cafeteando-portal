@@ -1818,12 +1818,12 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 @media(max-width:700px){.lq-wrap{margin-left:0;flex:1 1 100%}}
 /* Vista previa del local en la app (99d-app-preview.js) */
 .top .apv-open{align-self:center;flex:none}
-.apv-card{width:100%;max-width:420px;padding:16px}
+.apv-card{width:100%;max-width:440px;padding:16px}
 .apv-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .apv-tabs{display:flex;gap:4px;background:var(--line,#eee);border-radius:999px;padding:4px;margin-bottom:12px}
 .apv-tabs button{flex:1;border:0;background:transparent;border-radius:999px;padding:8px 10px;font:600 13.5px 'Red Hat Display',sans-serif;color:inherit;cursor:pointer}
 .apv-tabs button.on{background:#fff;color:#2A1A12;box-shadow:0 1px 4px #0002}
-.apv-phone{width:100%;max-width:360px;margin:0 auto;border:8px solid #2A1A12;border-radius:36px;overflow:hidden;background:#fff;box-shadow:0 12px 30px #2a1a1240}
+.apv-phone{width:100%;max-width:391px;margin:0 auto;border:8px solid #2A1A12;border-radius:36px;overflow:hidden;background:#fff;box-shadow:0 12px 30px #2a1a1240}
 .apv-scr{height:min(640px,calc(100vh - 230px));min-height:420px;overflow-y:auto;overflow-x:hidden;background:#fff;color:#2A1A12;font-family:'Red Hat Display',sans-serif;text-align:left;scrollbar-width:none}
 .apv-scr::-webkit-scrollbar{display:none}
 .apv-scr b{font-weight:700}
@@ -1876,12 +1876,18 @@ button.apv-rb{cursor:pointer}
 .apv-map{height:170px;border-radius:18px;background:#F2EEE5;display:grid;place-items:center}
 .apv-loc{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:14px;color:#2A1A12}.apv-loc svg{color:#8C7A6E}
 @media (max-width:600px){.top .apv-open{width:100%;margin-top:8px}}
-.appprev .apv-mini{zoom:.768;font-family:'Red Hat Display',sans-serif;color:#2A1A12;text-align:left}
+.appprev .apv-mini{zoom:.704;font-family:'Red Hat Display',sans-serif;color:#2A1A12;text-align:left}
 .appprev .apv-mini .apv-hero{height:300px}
 .apv-type{display:inline-flex;align-items:center;gap:4px;align-self:center;background:#A966491f;color:#764733;border-radius:999px;padding:3px 8px;font-size:11px;font-weight:700}
 
 .apv-adem{margin:10px 0 0;font-size:14px;line-height:1.4;color:#2A1A12}
 .shell.mp .cols2.pv2a{gap:20px}
+.apv-res{position:relative}
+button.apv-hp{border:0;font-family:'Red Hat Display',sans-serif;cursor:pointer}
+.apv-week{position:absolute;left:16px;top:272px;z-index:5;width:230px;background:#fff;border-radius:14px;box-shadow:0 6px 20px #0000003d;padding:10px 16px}
+.apv-week div{display:flex;justify-content:space-between;padding:4px 0;font-size:13.5px;font-weight:500;color:#2A1A12}
+.apv-week div span:last-child{color:#8C7A6E}.apv-week .cerr{color:#C0392B!important}
+.apv-week div.hoy{font-weight:800}.apv-week div.hoy span:first-child{color:#A96649}.apv-week div.hoy span:last-child{color:#2A1A12}
 
 </style>
 </head>
@@ -6633,6 +6639,7 @@ const APV_I = {
   star: 'M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z',
   fwd: 'M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z',
   chev: 'M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
+  up: 'M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z',
   down: 'M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z',
   pad: 'M12 19c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zM6 1c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12-8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-6 8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
   photos: 'M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4l2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z',
@@ -6671,13 +6678,27 @@ function apvData() {
   };
 }
 
-/* horario de hoy según lo cargado (sched usa lunes = 0) */
+/* estado y horario como la app (cafe_status.dart): sched usa lunes = 0; horas con dos dígitos */
+const APV_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+const apvMin = (t) => { const [x, y] = String(t || '').split(':').map(Number); return (x || 0) * 60 + (y || 0); };
+const apvHH = (t) => { const m = apvMin(t); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+const apvDia = (i) => { const s = (sched || [])[i]; return s && s.on && s.r && s.r[0] && s.r[0][0] && s.r[0][1] && apvMin(s.r[0][0]) !== apvMin(s.r[0][1]) ? s.r[0] : null; };
 function apvHoy() {
-  const d = (new Date().getDay() + 6) % 7, s = (sched || [])[d], h = (t) => String(t || '').replace(/^0(\d)/, '$1');
-  if (!s || !s.on || !s.r || !s.r[0] || !s.r[0][0]) return { open: false, txt: 'Cerrado hoy' };
-  const [o, c] = s.r[0], now = new Date(), m = now.getHours() * 60 + now.getMinutes(), mm = (t) => { const [x, y] = String(t).split(':').map(Number); return x * 60 + (y || 0); };
-  const open = m >= mm(o) && m < mm(c);
-  return { open, txt: open ? `Abierto · ${h(o)} a ${h(c)} hs` : (m < mm(o) ? `Cerrado · Abre hoy a las ${h(o)}` : 'Cerrado') };
+  const now = new Date(), d = (now.getDay() + 6) % 7, r = apvDia(d), m = now.getHours() * 60 + now.getMinutes();
+  const open = !!r && m >= apvMin(r[0]) && m < apvMin(r[1]);
+  if (open) return { open, txt: `Abierto · ${apvHH(r[0])} a ${apvHH(r[1])} hs` };
+  const est = r ? 'Cerrado' : 'Cerrado hoy';
+  if (r && m < apvMin(r[0])) return { open, txt: `${est} · Abre hoy a las ${apvHH(r[0])}` };
+  for (let k = 1; k <= 7; k++) {
+    const i = (d + k) % 7, x = apvDia(i);
+    if (x) return { open, txt: `${est} · ${k === 1 ? 'Abre mañana' : 'Abre el ' + APV_DIAS[i].toLowerCase()} a las ${apvHH(x[0])}` };
+  }
+  return { open, txt: est };
+}
+function apvSemana() {
+  const hoy = (new Date().getDay() + 6) % 7;
+  return `<div class="apv-week">${APV_DIAS.map((n, i) => { const r = apvDia(i), h = i === hoy;
+    return `<div class="${h ? 'hoy' : ''}"><span>${n}</span><span class="${r ? '' : 'cerr'}">${r ? apvHH(r[0]) + ' - ' + apvHH(r[1]) : 'Cerrado'}</span></div>`; }).join('')}</div>`;
 }
 
 const apvRound = (k) => `<span class="apv-rb">${apvIco(k, 20)}</span>`;
@@ -6688,9 +6709,9 @@ function apvResumen(d) {
   const hoy = apvHoy(), hero = d.ph[0] || d.lg;
   const consumo = d.ta ? 'Consumo en el local y take away' : 'Consumo en el local';
   const desc = d.desc || APV_GEN, largo = desc.length > 120;
-  return `<div class="apv-hero" style="height:300px">${hero ? `<img src="${esc(hero)}" alt="">` : '<div class="apv-brand"></div>'}
+  return `<div class="apv-res">${APV.week ? apvSemana() : ''}<div class="apv-hero" style="height:300px">${hero ? `<img src="${esc(hero)}" alt="">` : '<div class="apv-brand"></div>'}
     <div class="apv-tl">${apvRound('back')}</div><div class="apv-tr">${apvRound('fav')}${apvRound('share')}</div>
-    <div class="apv-hp"><i class="${hoy.open ? 'on' : ''}"></i>${esc(hoy.txt)}${apvIco('down', 18)}</div>
+    <button type="button" class="apv-hp" data-apv-week aria-expanded="${!!APV.week}"><i class="${hoy.open ? 'on' : ''}"></i>${esc(hoy.txt)}${apvIco(APV.week ? 'up' : 'down', 18)}</button>
     ${d.ph.length > 1 ? `<div class="apv-pc">${apvIco('photos', 16)}${d.ph.length}</div>` : ''}</div>
   <div class="apv-panel">
     <div class="apv-row">${apvLogo(d, 64, 14)}<div class="apv-nm"><b class="apv-name">${esc(d.name)}</b>
@@ -6701,7 +6722,7 @@ function apvResumen(d) {
     ${d.pausas > 0 ? `<div class="apv-paus"><span class="apv-dots"><i></i><i></i><i></i></span>${d.pausas === 1 ? '1 pausa disfrutada' : d.pausas + ' pausas disfrutadas'}</div>` : ''}
     <div class="apv-btn">${apvIco('pad', 18)}Ir a Canjear</div>
     <button type="button" class="apv-btn out" data-apv-tab="mas">Descubrir más ${apvIco('fwd', 18)}</button>
-  </div>`;
+  </div></div>`;
 }
 
 function apvMas(d) {
@@ -6735,7 +6756,7 @@ function apvRender() {
 }
 
 function apvOpen(tab) {
-  APV = { tab: tab || 'res', more: false };
+  APV = { tab: tab || 'res', more: false, week: false };
   const o = document.createElement('div');
   o.id = 'apv';
   o.style.cssText = 'position:fixed;inset:0;background:#2b1d1699;z-index:90;display:grid;place-items:center;padding:12px;overflow:auto';
@@ -6751,6 +6772,9 @@ function apvOpen(tab) {
 document.addEventListener('click', (e) => {
   const op = e.target.closest && e.target.closest('[data-apppv]');
   if (op) { e.preventDefault(); apvOpen('res'); return; }
+  const wk = e.target.closest && e.target.closest('[data-apv-week]');
+  if (wk) { e.preventDefault(); APV.week = !APV.week; if (document.getElementById('apv')) { APV.keep = true; apvRender(); } else if (typeof updatePreview === 'function') updatePreview(); return; }
+  if (APV.week && e.target.closest && !e.target.closest('.apv-week')) { APV.week = false; if (document.getElementById('apv')) { APV.keep = true; apvRender(); } else if (typeof updatePreview === 'function') updatePreview(); }
   const tb = e.target.closest && e.target.closest('[data-apv-tab]');
   if (tb && !document.getElementById('apv')) { e.preventDefault(); apvOpen(tb.dataset.apvTab); return; }
   if (!document.getElementById('apv')) return;
