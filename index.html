@@ -2895,7 +2895,9 @@ function previewApp(){pvMode='detail';
  ${ig?`<div class="av-ob">${SV('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>').replace(/width="11" height="11"/,'width="12" height="12"')}Instagram</div>`:''}</div>`}
 /* Datos extra de la ficha (take away, cafés del canje, menú, tipo): se piden una vez por local y se refresca la vista previa */
 let PVX={rid:null};
-function pvExtras(){if(!api.live)return{cafes:(typeof CM_LIST!=='undefined'?['Espresso','Cortado','Latte']:[])};const h=window.__histRaw||{};if(!h.rid)return{};if(PVX.rid!==h.rid){PVX={rid:h.rid};const up=()=>{if(mview==='cafe')updatePreview()};
+/* después de guardar café del canje / take away / menú, la vista previa vuelve a leer los datos */
+function pvxReset(){PVX={rid:null}}
+function pvExtras(){if(!api.live)return{cafes:(typeof CM_LIST!=='undefined'?['Espresso','Cortado','Latte']:[])};const h=window.__histRaw||{};if(!h.rid)return{};if(PVX.rid!==h.rid){PVX={rid:h.rid};const up=()=>{if(mview==='cafe')updatePreview();if(typeof apvRender==='function'&&document.getElementById('apv')){APV.keep=true;apvRender()}};
   api._rpc('my_take_away',{p_request:h.rid}).then(r=>{if(r.ok&&r.data){PVX.ta=!!r.data.on;up()}});
   api._rpc('my_coffee_menu',{p_request:h.rid}).then(r=>{if(r.ok&&r.data&&Array.isArray(r.data.items)){const nm={};(typeof CM_LIST!=='undefined'?CM_LIST:[]).forEach(([,it])=>it.forEach(([k,l])=>nm[k]=l));PVX.cafes=r.data.items.map(x=>String(x).startsWith('otro:')?String(x).slice(5).trim():(nm[x]||x)).filter(Boolean);up()}});
   api._rpc('my_local_menu',{p_request:h.rid}).then(r=>{if(r.ok&&r.data){PVX.menu=r.data.url||'';up()}});
@@ -5648,7 +5650,7 @@ async function takeAwaySet(on) {
   const r = await api._rpc('set_my_take_away', { p_request: TA.rid, p_on: on });
   TA.busy = false;
   if (!r.ok) { render(); toast(/FEATURE_OFF/.test(r.error || '') ? 'Esta opción todavía no está disponible.' : (r.error || 'No pudimos guardar el cambio. Probá de nuevo.')); return; }
-  TA.on = on; render();
+  TA.on = on; if (typeof pvxReset === 'function') pvxReset(); render();
   toast(on ? 'Listo: ya ofrecés take away. La app lo muestra en la ficha de tu local.' : 'Listo: desactivaste el take away. Los canjes quedan solo para consumo en el local.');
 }
 
@@ -5774,13 +5776,42 @@ function coffeeMenuCard() {
   const col = ([t, items]) => `<div class="cm-row"><span class="cm-lbl">${t}</span><div class="chips">${items.map(([k, l]) => `<button type="button" class="chip ${sel.has(k) ? 'on' : ''}" data-cm="${k}" aria-pressed="${sel.has(k)}">${l}</button>`).join('')}</div></div>`;
   /* "Otro" va en su propia fila, aparte de clásicos y con leche */
   const otherRow = `<div class="cm-row"><span class="cm-lbl">Otro café</span><div class="chips"><button type="button" class="chip ${st.otherOn ? 'on' : ''}" data-cm="otro" aria-pressed="${st.otherOn}">Otro</button></div></div>`;
-  const ok = !otherBad && !CM.busy;
   return `<div class="card" id="cm-card"><h2>Café del canje ${CM.preview ? '<span class="badge b-borrador" style="vertical-align:middle" title="Solo lo ves vos: los locales todavía no ven esta sección">Vista previa</span> ' : ''}${tip('Los socios ven en la app qué cafés podés darles en el canje, así no piden uno que no tenés.')}</h2>
     <p class="muted" style="margin:4px 0 12px">Elegí qué cafés ofrecés en el canje: los socios eligen mejor cuando saben qué hay. Si no elegís ninguno, la app les va a decir que consulten en el mostrador.</p>
     ${CM_LIST.map(col).join('')}${otherRow}
     ${st.otherOn ? `<div class="field" style="margin:12px 0 0;max-width:420px"><label for="cm_other">¿Qué otro café ofrecés?</label><input id="cm_other" maxlength="60" autocomplete="off" placeholder="Ej: Café de filtro, Chemex, Affogato" value="${esc(st.otherTxt)}" data-cm-other>${otherBad ? '<p class="hint" style="color:var(--danger,#b3261e)">Escribí el nombre del café.</p>' : ''}</div>` : ''}
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn sm" data-cm-save ${ok && (dirty || (!CM.saved.length && n)) ? '' : 'disabled style="opacity:.4;cursor:not-allowed"'}>${CM.busy ? 'Guardando…' : 'Guardar'}</button>
-    <span class="hint">${n ? `${n} café${n === 1 ? '' : 's'} elegido${n === 1 ? '' : 's'}` : 'Ninguno elegido'}${dirty ? ' · sin guardar' : (CM.saved.length ? ' · guardado' : '')}</span></div></div>`;
+    <p class="hint" id="cm_st" style="margin:14px 0 0">${cmMsg(n, dirty, otherBad)}</p></div>`;
+}
+/* se guarda solo: sin botón Guardar */
+function cmMsg(n, dirty, otherBad) {
+  const cnt = n ? `${n} café${n === 1 ? '' : 's'} elegido${n === 1 ? '' : 's'}` : 'Ninguno elegido';
+  if (CM.err) return `${cnt} · <span style="color:var(--danger,#b3261e)">no se pudo guardar, probá de nuevo</span>`;
+  if (otherBad) return `${cnt} · escribí el nombre del otro café y se guarda solo`;
+  if (CM.busy || dirty) return `${cnt} · guardando…`;
+  return `${cnt} · <b>guardado</b>`;
+}
+let cmTimer = null;
+function cmQueue(ms) { clearTimeout(cmTimer); cmTimer = setTimeout(cmSave, ms); }
+async function cmSave() {
+  if (CM.busy) { CM.again = true; return; }
+  const st = cmState();
+  if (st.otherOn && st.otherTxt.trim().length < 2) return;
+  if (JSON.stringify(st.items.slice().sort()) === JSON.stringify(CM.saved.slice().sort())) { cmPaint(); return; }
+  CM.busy = true; CM.err = false; cmPaint();
+  const r = await api._rpc('set_my_coffee_menu', { p_request: CM.rid, p_items: st.items });
+  CM.busy = false;
+  if (!r.ok) { CM.err = true; cmPaint(); toast(/FEATURE_OFF/.test(r.error || '') ? 'Esta opción todavía no está disponible.' : /OTHER_EMPTY/.test(r.error || '') ? 'Escribí qué otro café ofrecés.' : (r.error || 'No pudimos guardar. Probá de nuevo.')); return; }
+  CM.saved = (r.data && r.data.items) || st.items;
+  if (typeof pvxReset === 'function') pvxReset();
+  if (CM.again) { CM.again = false; cmSave(); return; }
+  cmPaint();
+}
+/* actualiza solo el estado, sin redibujar (así no se pierde el foco del campo "Otro") */
+function cmPaint() {
+  const e = document.getElementById('cm_st'); if (!e) return;
+  const st = cmState();
+  const dirty = JSON.stringify(st.items.slice().sort()) !== JSON.stringify(CM.saved.slice().sort());
+  e.innerHTML = cmMsg(st.items.length, dirty, st.otherOn && st.otherTxt.trim().length < 2);
 }
 
 /* escribir en "Otro" sin perder el foco: se actualiza el estado y solo el botón/estado */
@@ -5789,33 +5820,19 @@ document.addEventListener('input', (e) => {
   if (!i) return;
   CM.other = i.value;
   if (!CM.sel) CM.sel = cmState().std.concat(['otro']);
-  const st = cmState(), b = document.querySelector('[data-cm-save]');
-  const dirty = JSON.stringify(st.items.slice().sort()) !== JSON.stringify(CM.saved.slice().sort());
-  const ok = st.otherTxt.trim().length >= 2 && (dirty || !CM.saved.length);
-  if (b) { b.disabled = !ok; b.style.opacity = ok ? '' : '.4'; b.style.cursor = ok ? '' : 'not-allowed'; }
+  cmPaint(); cmQueue(900);
 });
 
-document.addEventListener('click', async (e) => {
+document.addEventListener('click', (e) => {
   const c = e.target.closest && e.target.closest('[data-cm]');
-  if (c && !CM.busy) {
+  if (c) {
     e.preventDefault();
     const st = cmState(), s = new Set(st.std.concat(st.otherOn ? ['otro'] : [])), k = c.dataset.cm;
     if (s.has(k)) s.delete(k); else s.add(k);
-    CM.sel = [...s]; render();
+    CM.sel = [...s]; CM.err = false; render(); cmQueue(600);
     if (k === 'otro' && s.has('otro')) setTimeout(() => { const i = document.getElementById('cm_other'); if (i) i.focus(); }, 0);
     return;
   }
-  const b = e.target.closest && e.target.closest('[data-cm-save]');
-  if (!b || b.disabled || CM.busy) return;
-  e.preventDefault();
-  const st = cmState();
-  if (st.otherOn && st.otherTxt.trim().length < 2) { toast('Escribí qué otro café ofrecés.'); return; }
-  CM.busy = true; render();
-  const r = await api._rpc('set_my_coffee_menu', { p_request: CM.rid, p_items: st.items });
-  CM.busy = false;
-  if (!r.ok) { render(); toast(/FEATURE_OFF/.test(r.error || '') ? 'Esta opción todavía no está disponible.' : /MENU_EMPTY/.test(r.error || '') ? 'Elegí al menos un café.' : /OTHER_EMPTY/.test(r.error || '') ? 'Escribí qué otro café ofrecés.' : (r.error || 'No pudimos guardar. Probá de nuevo.')); return; }
-  CM.saved = (r.data && r.data.items) || st.items; CM.sel = null; CM.other = null; render();
-  toast('Listo: guardamos los cafés que ofrecés en el canje.');
 });
 
 </script>
@@ -5828,7 +5845,6 @@ document.addEventListener('click', async (e) => {
 let LM = { rid: null, loaded: false, feature: false, preview: true, url: '', draft: null, busy: false };
 const lmCur = () => (LM.draft != null ? LM.draft : (LM.url || ''));
 const lmUrlOk = (u) => !u.trim() || /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(u.trim());
-const lmBtnOk = () => { const c = lmCur(); return c.trim() !== (LM.url || '') && lmUrlOk(c) && !LM.busy; };
 
 function localMenuCard() {
   if (!api.live) return '';
@@ -5849,39 +5865,51 @@ function localMenuCard() {
     <div class="field" style="max-width:520px;margin:0"><label for="lm_url">Link de tu menú</label>
       <input id="lm_url" type="url" inputmode="url" maxlength="500" autocomplete="off" placeholder="https://..." value="${esc(c)}" data-lm-url>
       <p class="hint" id="lm_err" style="color:var(--danger,#b3261e);${bad ? '' : 'display:none'}">Revisá el link: tiene que empezar con https://</p></div>
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px"><button type="button" class="btn sm" data-lm-save ${lmBtnOk() ? '' : 'disabled style="opacity:.4;cursor:not-allowed"'}>${LM.busy ? 'Guardando…' : 'Guardar'}</button>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px">
     ${LM.url && !dirty ? `<a class="btn sec sm" href="${esc(LM.url)}" target="_blank" rel="noopener">Probar link</a>` : ''}
-    <span class="hint" id="lm_st">${dirty ? 'Sin guardar' : (LM.url ? 'Guardado: la app muestra «Ver menú» en tu ficha' : 'Todavía no cargaste tu menú')}</span></div></div>`;
+    <span class="hint" id="lm_st">${lmMsg()}</span></div></div>`;
 }
 
-/* escribir el link sin perder el foco: solo se actualizan el botón y los avisos */
-document.addEventListener('input', (e) => {
-  const i = e.target.closest && e.target.closest('[data-lm-url]');
-  if (!i) return;
-  LM.draft = i.value;
-  const b = document.querySelector('[data-lm-save]'), ok = lmBtnOk();
-  if (b) { b.disabled = !ok; b.style.opacity = ok ? '' : '.4'; b.style.cursor = ok ? '' : 'not-allowed'; }
-  const er = document.getElementById('lm_err'); if (er) er.style.display = lmUrlOk(i.value) ? 'none' : '';
-  const st = document.getElementById('lm_st'); if (st) st.textContent = i.value.trim() !== (LM.url || '') ? 'Sin guardar' : (LM.url ? 'Guardado' : '');
-});
-
-document.addEventListener('click', async (e) => {
-  const b = e.target.closest && e.target.closest('[data-lm-save]');
-  if (!b || b.disabled || LM.busy) return;
-  e.preventDefault();
+/* se guarda solo (sin botón Guardar): al dejar de escribir o al salir del campo */
+function lmMsg() {
+  const c = lmCur().trim();
+  if (LM.err) return '<span style="color:var(--danger,#b3261e)">No se pudo guardar, probá de nuevo</span>';
+  if (!lmUrlOk(c)) return 'Cuando el link esté completo, se guarda solo';
+  if (LM.busy || c !== (LM.url || '')) return 'Guardando…';
+  return LM.url ? '<b>Guardado</b>: la app muestra «Ver menú» en tu ficha' : 'Todavía no cargaste tu menú';
+}
+function lmPaint() {
+  const st = document.getElementById('lm_st'); if (st) st.innerHTML = lmMsg();
+  const er = document.getElementById('lm_err'); if (er) er.style.display = lmUrlOk(lmCur()) ? 'none' : '';
+}
+let lmTimer = null;
+async function lmSave(allowEmpty) {
+  clearTimeout(lmTimer);
   const u = lmCur().trim();
-  if (!lmUrlOk(u)) { toast('Revisá el link: tiene que empezar con https://'); return; }
-  LM.busy = true; render();
+  if (!lmUrlOk(u) || u === (LM.url || '') || (!u && !allowEmpty)) { lmPaint(); return; }
+  if (LM.busy) { LM.again = true; return; }
+  LM.busy = true; LM.err = false; lmPaint();
   const r = await api._rpc('set_my_local_menu', { p_request: LM.rid, p_url: u || null });
   LM.busy = false;
   if (!r.ok) {
     const m = r.error || '';
-    render();
+    LM.err = true; lmPaint();
     toast(/FEATURE_OFF/.test(m) ? 'Esta opción todavía no está disponible.' : /BAD_URL/.test(m) ? 'Revisá el link: tiene que empezar con https://' : (m || 'No pudimos guardar. Probá de nuevo.'));
     return;
   }
-  LM.url = (r.data && r.data.url) || ''; LM.draft = null; render();
-  toast(LM.url ? 'Listo: guardamos tu menú. La app lo muestra en la ficha de tu local.' : 'Listo: sacamos el menú de tu ficha.');
+  LM.url = (r.data && r.data.url) || '';
+  if (typeof pvxReset === 'function') pvxReset();
+  if (LM.again) { LM.again = false; lmSave(allowEmpty); return; }
+  if (lmCur().trim() === LM.url) { LM.draft = null; const i = document.getElementById('lm_url'); if (!i || document.activeElement !== i) render(); else lmPaint(); } else lmPaint();
+}
+document.addEventListener('input', (e) => {
+  const i = e.target.closest && e.target.closest('[data-lm-url]');
+  if (!i) return;
+  LM.draft = i.value; LM.err = false; lmPaint();
+  clearTimeout(lmTimer); lmTimer = setTimeout(() => lmSave(false), 1000);
+});
+document.addEventListener('change', (e) => {
+  if (e.target.closest && e.target.closest('[data-lm-url]')) lmSave(true);
 });
 
 </script>
@@ -6757,6 +6785,7 @@ function apvRender() {
 
 function apvOpen(tab) {
   APV = { tab: tab || 'res', more: false, week: false };
+  if (typeof pvxReset === 'function') pvxReset();
   const o = document.createElement('div');
   o.id = 'apv';
   o.style.cssText = 'position:fixed;inset:0;background:#2b1d1699;z-index:90;display:grid;place-items:center;padding:12px;overflow:auto';
