@@ -1978,6 +1978,15 @@ function canjeRules() {
   </div>`;
 }
 
+/* Horarios en minutos (para mostrar :30). El servidor manda 'mins' (14 valores: apertura y cierre de lunes a domingo);
+   si no viene, se usan las horas enteras de 'hours'. Devuelve 7 pares [desde, hasta] en minutos. */
+function schedPairs(o) {
+  const m = o && o.mins;
+  if (Array.isArray(m) && m.length === 14) return [0, 1, 2, 3, 4, 5, 6].map((i) => [m[2 * i], m[2 * i + 1]]);
+  return ((o && o.hours) || []).map((p) => [p && p[0] != null ? p[0] * 60 : null, p && p[1] != null ? p[1] * 60 : null]);
+}
+function hhmm(min) { const h = Math.floor(min / 60) % 24, m = min % 60; return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); }
+
 </script>
 <script>
 /* Textos legales del portal de comercios: Términos y condiciones y Política de privacidad, específicos para locales (no son los de la app de socios). */
@@ -4681,7 +4690,7 @@ function repFicha() {
   const K = R.k || {}, occ = repOcc(K.reds, K.offered);
   const best = (arr, labels) => { const m = Math.max(...(arr || [0])); if (!m) return '—'; return labels[(arr || []).indexOf(m)]; };
   const hrs = R.hours || [], hMax = Math.max(0, ...hrs), hBest = hMax ? hrs.indexOf(hMax) : -1;
-  const sched = (C.hours || []).map((p, i) => { const o = p && p[0], c = p && p[1]; const open = c != null && o != null && c > o; return `<li><span>${REP_DAYS[i]}</span><b>${open ? `${o} a ${c} h` : '<span class="muted">Cerrado</span>'}</b></li>`; }).join('');
+  const sched = schedPairs(C).map((p, i) => { const o = p && p[0], c = p && p[1]; const open = c != null && o != null && c > o; return `<li><span>${REP_DAYS[i]}</span><b>${open ? `${hhmm(o)} a ${hhmm(c)} h` : '<span class="muted">Cerrado</span>'}</b></li>`; }).join('');
   const regs = R.regulars || [];
   return st.controls + sel + `<p class="hint rep-per">Del <b>${repDate(R.from)}</b> al <b>${repDate(R.to)}</b>.</p>
   <div class="grid g3 rep-grid">
@@ -5105,7 +5114,7 @@ function staffV() {
       <div class="card"><h2>Canjes anteriores</h2><p class="hint">Los últimos ${R.length} canjes antes de hoy, con fecha y hora.</p>${R.length ? `<div class="rep-tw"><table><tr><th>Fecha</th><th>Hora</th><th>Estado</th></tr>${R.map((x) => `<tr><td>${stfWd(x.at)} ${stfD(x.at)}</td><td><b>${esc(String(x.at).slice(11, 16))}</b></td><td><span class="badge b-aprobado">Validado</span></td></tr>`).join('')}</table></div>` : '<p class="muted" style="margin-top:8px">Todavía no hay canjes anteriores.</p>'}</div>`;
   } else {
     const C = (D.closures || []);
-    body = `<div class="card"><h2>Horarios de atención</h2><p class="hint">Los que figuran en la app. Para cambiarlos, hablalo con el dueño del local.</p><ul class="rep-snap stf-hours">${(D.hours || []).map((p, i) => { const o = p && p[0], c = p && p[1], on = o != null && c != null && c > o; return `<li><span>${STF_DAYS[i]}</span><b>${on ? stfH(o) + ' a ' + stfH(c) : '<span class="muted">Cerrado</span>'}</b></li>`; }).join('')}</ul></div>
+    body = `<div class="card"><h2>Horarios de atención</h2><p class="hint">Los que figuran en la app. Para cambiarlos, hablalo con el dueño del local.</p><ul class="rep-snap stf-hours">${schedPairs(D).map((p, i) => { const o = p && p[0], c = p && p[1], on = o != null && c != null && c > o; return `<li><span>${STF_DAYS[i]}</span><b>${on ? hhmm(o) + ' a ' + hhmm(c) : '<span class="muted">Cerrado</span>'}</b></li>`; }).join('')}</ul></div>
       <div class="card"><h2>Cierres y pausas programados</h2>${C.length ? `<ul class="rep-snap stf-hours">${C.map((c) => `<li><span>${c.from === c.to ? 'El ' + stfD(c.from) : 'Del ' + stfD(c.from) + ' al ' + stfD(c.to)}${c.from <= today && c.to >= today ? ' <span class="badge b-pendiente">Ahora</span>' : ''}</span><b>${esc(c.reason || (c.kind === 'pause' ? 'Pausa' : 'Cierre especial'))}</b></li>`).join('')}</ul>` : '<p class="muted" style="margin-top:8px">No hay cierres programados.</p>'}</div>`;
   }
   return `<div class="stf">${top}<main class="stf-main" id="main" role="main">
