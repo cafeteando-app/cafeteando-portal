@@ -1734,12 +1734,13 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 .shell.ad table td{border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
 .shell.ad table tr:last-child td{border-bottom:0}
 .shell.ad input,.shell.ad select,.shell.ad textarea{border-radius:12px}
-.shell.ad .main table select{min-width:120px;width:auto}
+.shell.ad .main table select{min-width:0;width:130px}
 .shell.ad .main .card:has(>table){overflow-x:auto}
-.shell.ad .main td .badge{white-space:nowrap}
 .shell.ad .main table th{white-space:nowrap}
-.shell.ad .main td[style*="white-space:nowrap;text-align:right"]{white-space:normal!important;min-width:190px}
-.shell.ad .main td[style*="white-space:nowrap;text-align:right"] .btn{margin:3px 0 3px 4px}
+.shell.ad .main .card:has(>table) td,.shell.ad .main .card:has(>table) th{padding-left:6px;padding-right:6px}
+.shell.ad .main td .hint{overflow-wrap:anywhere}
+.shell.ad .main td[style*="white-space:nowrap;text-align:right"]{white-space:normal!important;min-width:150px}
+.shell.ad .main td[style*="white-space:nowrap;text-align:right"] .btn{margin:3px 0 3px 4px;white-space:nowrap}
 .shell.ad .cols,.shell.ad .stack{gap:18px}
 .shell.ad .main .btn.bad{background:transparent;color:var(--bad-text,#B3443A);border:1.5px solid currentColor;box-shadow:none}
 .shell.ad .main .btn.bad:hover{background:rgba(179,68,58,.08)}
@@ -3621,16 +3622,16 @@ function liveInvit() {
   const reqOf = (c) => REQ.find((r) => r.cafeId === c.id && r.s === 'aprobado' && !r.chg) || REQ.find((r) => r.cafeId === c.id && !r.chg);
   const row = (c) => {
     const rq = reqOf(c);
-    const st = c.claimed ? '<span class="badge b-aprobado">Adherido</span>' : c.invite ? `<span class="badge b-pendiente">Invitación enviada</span><div class="hint">${esc(c.invite.email)}</div>` : '<span class="badge b-borrador">Sin invitar</span>';
-    const ver = (rq ? `<button class="btn sm sec" data-sel="${rq.id}">Ver</button>` : '') + ` <button class="btn sm sec" data-fphoto="${c.id}" data-fname="${esc(c.name)}" title="Elegir la foto que la app muestra en recomendaciones y portada">★ Foto principal</button>`;
+    const st = c.claimed ? '<span class="badge b-aprobado">Adherido</span>' : c.invite ? `<span class="badge b-pendiente">Invitado</span><div class="hint">${esc(c.invite.email)}</div>` : '<span class="badge b-borrador">Sin invitar</span>';
+    const ver = (rq ? `<button class="btn sm sec" data-sel="${rq.id}">Ver</button>` : '') + ` <button class="btn sm sec" data-fphoto="${c.id}" data-fname="${esc(c.name)}" title="Foto principal: la que la app muestra en recomendaciones y portada">★ Foto</button>`;
     const inv = c.claimed ? '' : c.invite ? `<button class="btn sm sec" data-reinv="${c.id}" data-reinvm="${esc(c.invite.email)}">Reenviar mail</button> <button class="btn sm sec" data-copyinv="${c.invite.token}">Copiar link</button> <button class="btn sm bad" data-revinv="${c.id}">Anular</button>` : `<button class="btn sm" data-inv="${c.id}" data-invn="${esc(c.name)}">Invitar</button>`;
     const key = lqNorm([c.name, c.neighborhood, c.invite && c.invite.email].filter(Boolean).join(' '));
-    return `<tr data-lq="${esc(key)}"${lq && !key.includes(lqNorm(lq)) ? ' style="display:none"' : ''}><td><b>${esc(c.name)}</b></td><td>${esc(c.neighborhood || '—')}</td><td><select data-ctipo="${c.id}" data-ctipon="${esc(c.name)}" aria-label="Tipo de ${esc(c.name)}"><option value="especialidad" ${c.category === 'clasica' ? '' : 'selected'}>Especialidad</option><option value="clasica" ${c.category === 'clasica' ? 'selected' : ''}>Clásica</option></select></td><td><select data-cdine="${c.id}" data-cdinen="${esc(c.name)}" aria-label="Consumo de ${esc(c.name)}"><option value="1" ${c.dineIn === false ? '' : 'selected'}>En el local${c.takeAway ? ' + take away' : ''}</option><option value="0" ${c.dineIn === false ? 'selected' : ''}>Solo take away</option></select></td><td>${rq ? (rq.brTot > 1 ? `<span class="badge b-pendiente">Sucursal ${rq.brNum} de ${rq.brTot}</span>` : '<span class="muted">Única</span>') : '<span class="muted">—</span>'}</td><td>${c.active ? '<span class="badge b-aprobado">Visible</span>' : '<span class="badge b-pendiente">No visible</span>'}</td><td style="text-align:center"><b>${stk(c)}</b></td><td>${st}</td><td style="white-space:nowrap;text-align:right">${ver} ${inv}</td></tr>`;
+    return `<tr data-lq="${esc(key)}"${lq && !key.includes(lqNorm(lq)) ? ' style="display:none"' : ''}><td><b>${esc(c.name)}</b>${rq && rq.brTot > 1 ? `<div class="hint">Sucursal ${rq.brNum} de ${rq.brTot}</div>` : ''}</td><td>${esc(c.neighborhood || '—')}</td><td><select data-ctipo="${c.id}" data-ctipon="${esc(c.name)}" aria-label="Tipo de ${esc(c.name)}"><option value="especialidad" ${c.category === 'clasica' ? '' : 'selected'}>Especialidad</option><option value="clasica" ${c.category === 'clasica' ? 'selected' : ''}>Clásica</option></select></td><td><select data-cdine="${c.id}" data-cdinen="${esc(c.name)}" aria-label="Consumo de ${esc(c.name)}"><option value="1" ${c.dineIn === false ? '' : 'selected'}>En el local${c.takeAway ? ' + take away' : ''}</option><option value="0" ${c.dineIn === false ? 'selected' : ''}>Solo take away</option></select></td><td>${c.active ? '<span class="badge b-aprobado">Visible</span>' : '<span class="badge b-pendiente">No visible</span>'}</td><td style="text-align:center"><b>${stk(c)}</b></td><td>${st}</td><td style="white-space:nowrap;text-align:right">${ver} ${inv}</td></tr>`;
   };
   return `<div class="top"><div><h1>Locales adheridos</h1><p class="muted">Todos los locales de la red. Los que ya estaban cargados en la app se invitan desde acá con el email del dueño: crea su clave en el portal y reclama su local.</p></div></div>
   <div class="grid g3" style="margin-bottom:14px"><div class="card" style="margin:0"><div class="muted">Cupos visibles en la app</div><div class="kpi">${stVis}</div><div class="hint">${nVis} local${nVis === 1 ? '' : 'es'} visible${nVis === 1 ? '' : 's'} · por día</div></div><div class="card" style="margin:0"><div class="muted">Cupos de locales no visibles</div><div class="kpi">${stHid}</div><div class="hint">${ALL.length - nVis} local${ALL.length - nVis === 1 ? '' : 'es'} sin mostrar</div></div><div class="card" style="margin:0"><div class="muted">Total de cupos</div><div class="kpi">${stVis + stHid}</div><div class="hint">${ALL.length} locales cargados</div></div></div>
   <div class="chips lq-bar" style="margin-bottom:12px"><button class="chip${lvis ? ' on' : ''}" data-lvis="1">Visibles en la app (${nVis})</button> <button class="chip${lvis ? '' : ' on'}" data-lvis="0">Todos (${ALL.length})</button><span class="lq-wrap"><label class="sr" for="lq">Buscar local</label><input id="lq" type="search" placeholder="Buscar local o barrio…" value="${esc(lq)}" autocomplete="off"></span></div>
-  <div class="card"><table><tr><th>Local</th><th>Barrio</th><th>Tipo</th><th>Consumo</th><th>Sucursal</th><th>En la app</th><th style="text-align:center">Cupos por día</th><th>Estado</th><th></th></tr>${C.map(row).join('') || '<tr><td colspan="9" class="muted">No hay locales.</td></tr>'}<tr data-lqnone style="display:none"><td colspan="9" class="muted">Ningún local coincide con la búsqueda.</td></tr></table></div>`;
+  <div class="card"><table><tr><th>Local</th><th>Barrio</th><th>Tipo</th><th>Consumo</th><th>En la app</th><th style="text-align:center" title="Cupos por día">Cupos/día</th><th>Estado</th><th></th></tr>${C.map(row).join('') || '<tr><td colspan="8" class="muted">No hay locales.</td></tr>'}<tr data-lqnone style="display:none"><td colspan="8" class="muted">Ningún local coincide con la búsqueda.</td></tr></table></div>`;
 }
 
 adminDet = function (r) {
