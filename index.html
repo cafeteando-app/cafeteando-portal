@@ -1734,7 +1734,11 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 .shell.ad table td{border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
 .shell.ad table tr:last-child td{border-bottom:0}
 .shell.ad input,.shell.ad select,.shell.ad textarea{border-radius:12px}
-.shell.ad .main table select{min-width:130px}
+.shell.ad .main table select{min-width:120px;width:auto}
+.shell.ad .main .card:has(>table){overflow-x:auto}
+.shell.ad .main td .badge{white-space:nowrap}
+.shell.ad .main td[style*="white-space:nowrap;text-align:right"]{white-space:normal!important;min-width:190px}
+.shell.ad .main td[style*="white-space:nowrap;text-align:right"] .btn{margin:3px 0 3px 4px}
 .shell.ad .cols,.shell.ad .stack{gap:18px}
 .shell.ad .main .btn.bad{background:transparent;color:var(--bad-text,#B3443A);border:1.5px solid currentColor;box-shadow:none}
 .shell.ad .main .btn.bad:hover{background:rgba(179,68,58,.08)}
