@@ -1719,6 +1719,92 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 .pv2-onb h1{font-size:24px}.pv2-onb>div>.muted{font-size:13.5px}.pv2-onb .card h2{font-size:15.5px}.pv2-onb .hint,.pv2-onb label{font-size:12.5px}
 }
 
+/* ===== Admin con la estética v2 (11/12): mismas tarjetas biseladas y misma escala de letra que el panel del comercio ===== */
+.shell.ad .main{--r:16px}
+.shell.ad .main .card:not(.help-card):not(.dsh){background:var(--blanco,#fff);border:0;border-top:3px solid var(--terracota-claro,#E3A784);border-radius:16px;box-shadow:0 1px 2px rgba(43,29,22,.04),0 4px 14px rgba(43,29,22,.05);padding:22px 24px;margin-bottom:18px}
+.shell.ad .main .card .card{box-shadow:none;border-top-width:2px}
+[data-theme=dark] .shell.ad .main .card:not(.help-card):not(.dsh){box-shadow:none}
+.shell.ad .dsh-tile,.shell.ad .dsh-split,.shell.ad .dsh-chart,.shell.ad .dsh-box{border:0;border-top:3px solid var(--terracota-claro,#E3A784);border-radius:16px}
+.shell.ad .top{margin-bottom:22px}
+.shell.ad .top p.muted{max-width:68ch;margin-top:4px}
+.shell.ad .grid.kg{gap:14px;margin-bottom:18px}
+.shell.ad .kg>.card{min-height:0;padding:18px 16px 16px}
+.shell.ad .kg>.card .kpi,.shell.ad .kpis>.card .kpi{color:var(--terracota-oscuro,#8F513A)}
+.shell.ad table th{font-size:11px;letter-spacing:.6px;color:var(--muted);font-weight:700;border-bottom:1px solid var(--line)}
+.shell.ad table td{border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.shell.ad table tr:last-child td{border-bottom:0}
+.shell.ad input,.shell.ad select,.shell.ad textarea{border-radius:12px}
+.shell.ad .main table select{min-width:130px}
+.shell.ad .cols,.shell.ad .stack{gap:18px}
+.shell.ad .main .btn.bad{background:transparent;color:var(--bad-text,#B3443A);border:1.5px solid currentColor;box-shadow:none}
+.shell.ad .main .btn.bad:hover{background:rgba(179,68,58,.08)}
+/* escala de letra: celular 12/13,5/15/17/22/28 · compu 11,5/12,5/13,5/15,5/19/24 */
+.shell.ad .main{font-size:15px}
+.shell.ad .main h1{font-size:28px;letter-spacing:-.4px}
+.shell.ad .main .top .muted{font-size:15px}
+.shell.ad .main .card h2,.shell.ad .main details>summary h2{font-size:17px;letter-spacing:-.15px}
+.shell.ad .main h3{font-size:15px}
+.shell.ad .main .hint,.shell.ad .main label,.shell.ad .main .card p.muted{font-size:13.5px}
+.shell.ad .main .btn{font-size:15px}.shell.ad .main .btn.sm{font-size:13.5px}
+.shell.ad .main .badge{font-size:12px}
+.shell.ad .main table{font-size:13.5px}
+@media(min-width:861px){
+.shell.ad .main{font-size:13.5px}
+.shell.ad .main h1{font-size:24px}
+.shell.ad .main .top .muted{font-size:13.5px}
+.shell.ad .main .card h2,.shell.ad .main details>summary h2{font-size:15.5px}
+.shell.ad .main h3{font-size:13.5px}
+.shell.ad .main .hint,.shell.ad .main label,.shell.ad .main .card p.muted{font-size:12.5px}
+.shell.ad .main .btn{font-size:13.5px}.shell.ad .main .btn.sm{font-size:12.5px}
+.shell.ad .main .badge{font-size:11.5px}
+.shell.ad .main table{font-size:12.5px}
+}
+@media(max-width:700px){.shell.ad .main .card:not(.help-card):not(.dsh){padding:16px 14px}.shell.ad .grid.kg{gap:10px}}
+
+/* Códigos (admin) */
+.shell.ad .cod-how>summary h2{font-size:13.5px!important;font-weight:600;color:var(--muted)}
+.shell.ad .main .card.cod-how:not(.help-card):not(.dsh){padding:12px 20px;border-top-width:0;box-shadow:none;background:transparent;border:1px dashed var(--line)}
+.cod-rules{margin:10px 0 2px;padding-left:18px;display:grid;gap:4px;color:var(--muted);font-size:12.5px;line-height:1.5}
+.cod-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.cod-kpi{display:flex;flex-direction:column;align-items:center;text-align:center;background:var(--blanco,#fff);border-top:3px solid var(--terracota-claro,#E3A784);border-radius:16px;box-shadow:0 1px 2px rgba(43,29,22,.04),0 4px 14px rgba(43,29,22,.05);padding:14px 12px 12px}
+.cod-kpi span{font-size:12.5px;color:var(--muted)}
+.cod-kpi b{font-size:26px;line-height:1.15;margin:4px 0 2px;color:var(--terracota-oscuro,#8F513A)}
+.cod-kpi small{font-size:11.5px;color:var(--muted)}
+[data-theme=dark] .cod-kpi{box-shadow:none}[data-theme=dark] .cod-kpi b{color:var(--accent)}
+.cod-n{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;margin-left:6px;border-radius:99px;background:rgba(227,167,132,.22);color:var(--terracota-oscuro,#8F513A);font-size:12px;font-weight:700}
+.cod-list{margin-top:6px}
+.cod-it{display:grid;grid-template-columns:minmax(200px,1.1fr) minmax(0,1.6fr) auto;gap:14px 24px;align-items:center;padding:18px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.cod-it:first-child{border-top:0;padding-top:10px}
+.cod-it:last-child{padding-bottom:2px}
+.cod-it.off .cod-nm b,.cod-it.off .cod-st b{opacity:.6}
+.cod-nm{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cod-nm b{font-size:16px;letter-spacing:1px}
+.cod-lb{font-weight:600;margin-top:4px}
+.cod-id .hint{margin-top:3px}
+.cod-nt{font-style:italic}
+.cod-st{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.cod-st>div{display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 6px;border-radius:12px;background:var(--crema-clara,#FBF7F1)}
+.cod-st b{font-size:18px;line-height:1.1;color:var(--terracota-oscuro,#8F513A)}
+.cod-st b small{font-size:12px;font-weight:600;color:var(--muted)}
+.cod-st span{font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.3}
+[data-theme=dark] .cod-st>div{background:rgba(255,255,255,.05)}[data-theme=dark] .cod-st b{color:var(--accent)}
+.cod-ac{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center}
+.cod-x{background:none;border:0;padding:6px 4px;color:var(--bad-text,#B3443A);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.cod-x:hover{opacity:.8}
+.cod-users{grid-column:1/-1;background:var(--crema-clara,#FBF7F1);border-radius:12px;padding:12px 16px}
+[data-theme=dark] .cod-users{background:rgba(255,255,255,.04)}
+.cod-form>p.muted{margin:4px 0 16px}
+.shell.ad .main .card.cod-form:not(.help-card):not(.dsh){border-top-color:var(--terracota,#A96649)}
+.cod-fg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 18px}
+.cod-fg .field{margin:0}
+.cod-fg input,.cod-fg select{width:100%}
+.cod-full{grid-column:1/-1}
+.cod-opt{font-weight:400;color:var(--muted);font-size:.9em;margin-left:4px}
+.cod-fb{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px}
+.cod-fb .hint{margin-left:4px}
+@media(max-width:1100px){.cod-it{grid-template-columns:1fr}.cod-ac{justify-content:flex-start}}
+@media(max-width:700px){.cod-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cod-st{grid-template-columns:repeat(2,minmax(0,1fr))}.cod-fg{grid-template-columns:1fr 1fr}.cod-fg .field:first-child,.cod-fg .field:nth-child(3){grid-column:1/-1}}
+
 </style>
 </head>
 <body>
@@ -2992,7 +3078,7 @@ function adminV(){
  else if(aview==='activos')b=`<div class="top"><h1>Locales adheridos</h1></div><div class="card"><table><tr><th>Local</th><th>Barrio</th><th>Cupo</th><th>En la app</th><th></th></tr>${REQ.filter(r=>r.s==='aprobado'&&!(api.live&&r.chg)).map(r=>`<tr><td><b>${r.n}</b>${brTag(r)}${r.brNum>1&&r.dir?'<div class="hint">'+esc(r.dir)+'</div>':''}</td><td>${r.b}</td><td>${r.cupo}/día</td><td>${api.live&&!((LIVE_ADMIN.cafeState||{})[r.id])?'<span class="badge b-pendiente">Todavía no visible</span>':'<span class="badge b-aprobado">Visible</span>'}</td><td><button class="btn sm sec" data-sel="${r.id}">Ver</button></td></tr>`).join('')}</table></div>`;
  else if(aview==='cfg')b=`<div class="top"><h1>Configuración</h1></div><div class="card"><div class="grid g2"><div class="field"><label>Cupo diario mínimo</label><input value="4"><div class="hint">Obligatorio. Recomendado para comercios: 10.</div></div><div class="field"><label>Admins</label><input value="admin@somoscafeteando.com.ar" disabled></div></div></div>`;
  else b=adminLista();
- return `<a class="skip" href="#main">Saltar al contenido</a><div class="shell">${nav}<div class="main" id="main" role="main" tabindex="-1">${netBanner()}${b}</div></div>${bellPanel()}`}
+ return `<a class="skip" href="#main">Saltar al contenido</a><div class="shell ad">${nav}<div class="main" id="main" role="main" tabindex="-1">${netBanner()}${b}</div></div>${bellPanel()}`}
 
 const brTag=r=>r&&r.brNum>1?` <span class="badge b-pendiente" style="font-size:11px;vertical-align:middle">Sucursal ${r.brNum}</span>`:'';
 const brNote=r=>r&&r.brNum>1?`<div class="card" style="border-left:4px solid var(--terracota);margin-bottom:14px"><b>Nueva sucursal de un comercio que ya está en la red</b><p class="muted" style="margin-top:4px">Es la sucursal ${r.brNum} de ${r.brTot} de este titular${r.brFirst?'. Primera sucursal: '+esc(r.brFirst):''}. Ya firmó las condiciones del servicio, no necesita volver a firmar.</p></div>`:'';
@@ -5908,48 +5994,49 @@ function codForm() {
   const e = COD.edit || {};
   const nuevo = !e.code;
   const opt = (v, l) => `<option value="${v}" ${(e.channel || 'alianza') === v ? 'selected' : ''}>${l}</option>`;
-  return `<div class="card" id="codform"><h2>${nuevo ? 'Crear código' : 'Editar ' + esc(e.code)}</h2>
-  <p class="muted" style="margin:4px 0 12px">${nuevo ? 'Solo letras y números, sin espacios (4 a 20). Ej: PASITO30, JUANICAFE.' : 'Cambiar los días no afecta a quienes ya activaron este código.'}</p>
-  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
-    <div class="field" style="margin:0;min-width:170px"><label for="cd_code">Código</label><input id="cd_code" maxlength="20" placeholder="PASITO30" value="${esc(e.code || '')}" ${nuevo ? '' : 'disabled'} style="text-transform:uppercase;letter-spacing:1px;font-weight:700"></div>
-    <div class="field" style="margin:0"><label for="cd_ch">Canal</label><select id="cd_ch">${opt('alianza', 'Alianza')}${opt('influencer', 'Influencer')}${opt('cafeteria', 'Cafetería')}${opt('mail', 'Mail')}${opt('otro', 'Otro')}</select></div>
-    <div class="field" style="margin:0;min-width:170px"><label for="cd_lb">Nombre (para vos)</label><input id="cd_lb" maxlength="60" placeholder="Ej: PASITO, Juani" value="${esc(e.label || '')}"></div>
-    <div class="field" style="margin:0;width:110px"><label for="cd_days">Días gratis</label><input id="cd_days" type="number" min="1" max="90" value="${esc(String(e.days || 30))}"></div>
-    <div class="field" style="margin:0;width:130px"><label for="cd_max">Tope de usos</label><input id="cd_max" type="number" min="1" placeholder="Sin tope" value="${e.max_uses ? esc(String(e.max_uses)) : ''}"></div>
-    <div class="field" style="margin:0"><label for="cd_exp">Vale hasta</label><input id="cd_exp" type="date" value="${e.expires_at ? codIso(codUltimoDia(e.expires_at)) : ''}"></div>
+  return `<div class="card cod-form" id="codform"><h2>${nuevo ? 'Crear código' : 'Editar ' + esc(e.code)}</h2>
+  <p class="muted">${nuevo ? 'Solo letras y números, sin espacios (4 a 20). Ej: PASITO30, JUANICAFE.' : 'Cambiar los días no afecta a quienes ya activaron este código.'}</p>
+  <div class="cod-fg">
+    <div class="field"><label for="cd_code">Código</label><input id="cd_code" maxlength="20" placeholder="PASITO30" value="${esc(e.code || '')}" ${nuevo ? '' : 'disabled'} style="text-transform:uppercase;letter-spacing:1px;font-weight:700"></div>
+    <div class="field"><label for="cd_ch">Canal</label><select id="cd_ch">${opt('alianza', 'Alianza')}${opt('influencer', 'Influencer')}${opt('cafeteria', 'Cafetería')}${opt('mail', 'Mail')}${opt('otro', 'Otro')}</select></div>
+    <div class="field"><label for="cd_lb">Nombre (para vos)</label><input id="cd_lb" maxlength="60" placeholder="Ej: PASITO, Juani" value="${esc(e.label || '')}"></div>
+    <div class="field"><label for="cd_days">Días gratis</label><input id="cd_days" type="number" min="1" max="90" value="${esc(String(e.days || 30))}"></div>
+    <div class="field"><label for="cd_max">Tope de usos <span class="cod-opt">opcional</span></label><input id="cd_max" type="number" min="1" placeholder="Sin tope" value="${e.max_uses ? esc(String(e.max_uses)) : ''}"></div>
+    <div class="field"><label for="cd_exp">Vale hasta <span class="cod-opt">opcional</span></label><input id="cd_exp" type="date" value="${e.expires_at ? codIso(codUltimoDia(e.expires_at)) : ''}"></div>
+    <div class="field cod-full"><label for="cd_notes">Notas <span class="cod-opt">opcional</span></label><input id="cd_notes" maxlength="200" placeholder="Ej: acuerdo con PASITO, posteo del 15/12" value="${esc(e.notes || '')}"></div>
   </div>
-  <div class="field" style="margin:10px 0 0"><label for="cd_notes">Notas (opcional)</label><input id="cd_notes" maxlength="200" placeholder="Ej: acuerdo con PASITO, posteo del 15/12" value="${esc(e.notes || '')}"></div>
-  <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn" data-codsave>${nuevo ? 'Crear código' : 'Guardar cambios'}</button>${nuevo ? '' : '<button class="btn ghost" data-codcancel>Cancelar</button>'}</div>
-  <p class="hint" style="margin-top:8px">"Vale hasta" y "Tope de usos" son opcionales: vacíos, el código no vence y no tiene límite.</p></div>`;
+  <div class="cod-fb"><button class="btn" data-codsave>${nuevo ? 'Crear código' : 'Guardar cambios'}</button><button class="btn sec" data-codcancel>Cancelar</button><span class="hint">Sin tope ni fecha, el código no vence y no tiene límite.</span></div></div>`;
 }
 
 function codUsers(code) {
   const u = COD.users[code];
-  if (!u) return '<tr class="cod-users"><td colspan="9" class="muted">Cargando…</td></tr>';
-  if (!u.length) return '<tr class="cod-users"><td colspan="9" class="muted">Todavía nadie usó este código.</td></tr>';
+  if (!u) return '<div class="cod-users"><p class="muted">Cargando…</p></div>';
+  if (!u.length) return '<div class="cod-users"><p class="muted">Todavía nadie usó este código.</p></div>';
   const f = (s) => s ? s.split('-').reverse().join('/') : '—';
-  return `<tr class="cod-users"><td colspan="9" style="background:var(--bg2,#faf6f2)"><table><tr><th>Persona</th><th>Activó</th><th>Prueba hasta</th><th>Cafés</th><th>Estado</th></tr>${u.map((x) => `<tr><td><b>${esc(x.name)}</b>${x.email ? `<div class="hint">${esc(x.email)}</div>` : ''}</td><td>${f(x.at)}</td><td>${f(x.ends)}</td><td>${esc(String(x.coffees || 0))}</td><td>${esc(COD_USR_EST[x.estado] || x.estado)}</td></tr>`).join('')}</table></td></tr>`;
+  return `<div class="cod-users"><div style="overflow-x:auto"><table><tr><th>Persona</th><th>Activó</th><th>Prueba hasta</th><th>Cafés</th><th>Estado</th></tr>${u.map((x) => `<tr><td><b>${esc(x.name)}</b>${x.email ? `<div class="hint">${esc(x.email)}</div>` : ''}</td><td>${f(x.at)}</td><td>${f(x.ends)}</td><td>${esc(String(x.coffees || 0))}</td><td>${esc(COD_USR_EST[x.estado] || x.estado || '—')}</td></tr>`).join('')}</table></div></div>`;
 }
 
 function liveCodigos() {
   codLoad(false);
   const D = COD.data;
-  const head = `<div class="top"><div><h1>Códigos de prueba</h1><p class="muted">Códigos para probar Cafeteando gratis sin pasar por Mercado Pago. La persona lo carga en la app (Perfil → Ver plan → "¿Tenés un código?"). Una prueba por persona y por celular, solo para quien nunca tuvo la membresía. Mercado Pago no cambia: si después se suscribe, recibe igual sus días gratis de MP.</p></div></div>`;
+  const head = `<div class="top"><div><h1>Códigos de prueba</h1><p class="muted">Días gratis sin pasar por Mercado Pago, para medir cada canal.</p></div><button class="btn" data-codnew>+ Crear código</button></div>
+  <details class="card fold cod-how"><summary><h2>Cómo funcionan</h2></summary><ul class="cod-rules"><li>La persona lo carga en la app: Perfil → Ver plan → "¿Tenés un código?".</li><li>Una prueba por persona y por celular, solo para quien nunca tuvo la membresía.</li><li>Mercado Pago no cambia: si después se suscribe, recibe igual sus días gratis de MP.</li><li>"Suscriptos" cuenta a quienes autorizaron la suscripción en MP después de activar el código.</li><li>Pausar o dar de baja un código no corta las pruebas que ya están en curso.</li></ul></details>`;
   if (!D) return head + `<div class="card"><p class="muted">${COD.error ? esc(COD.error) : 'Cargando…'}</p></div>`;
   const T = D.totals || {}, ALL = D.codes || [], L = ALL.filter((c) => !c.deleted_at), H = ALL.filter((c) => c.deleted_at);
   const off = D.enabled === false ? '<div class="card" style="border-left:4px solid var(--warn)"><b>Los códigos están apagados.</b><p class="muted" style="margin-top:4px">La app no muestra "¿Tenés un código?". Se prende con app_config.trial_codes_enabled = true.</p></div>' : '';
-  const k = kgrid('Resultados', [['Pruebas activadas', T.uses ?? 0, 'Con todos los códigos'], ['En prueba hoy', T.active_now ?? 0, 'Prueba vigente'], ['Cafés canjeados', T.coffees ?? 0, 'Durante la prueba'], ['Se suscribieron', T.converted ?? 0, 'Conversión: ' + codPct(T.converted || 0, T.uses || 0)]]);
+  const kp = (l, v, h) => `<div class="cod-kpi"><span>${l}</span><b>${v}</b><small>${h}</small></div>`;
+  const k = `<div class="cod-kpis">${kp('Pruebas activadas', T.uses ?? 0, 'Con todos los códigos')}${kp('En prueba hoy', T.active_now ?? 0, 'Prueba vigente')}${kp('Cafés canjeados', T.coffees ?? 0, 'Durante la prueba')}${kp('Se suscribieron', T.converted ?? 0, 'Conversión: ' + codPct(T.converted || 0, T.uses || 0))}</div>`;
+  const stat = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
   const rows = L.map((c) => {
     const st = COD_ESTADO[c.state] || [c.state, 'b-pendiente'];
     const ult = codUltimoDia(c.expires_at);
     const abierto = COD.open === c.code;
-    return `<tr><td><b style="letter-spacing:.5px">${esc(c.code)}</b>${c.label ? `<div class="hint">${esc(c.label)}</div>` : ''}${c.notes ? `<div class="hint">${esc(c.notes)}</div>` : ''}</td>
-      <td>${esc(COD_CANAL[c.channel] || c.channel)}</td><td>${esc(String(c.days))} días</td>
-      <td>${esc(String(c.uses))}${c.max_uses ? ' / ' + esc(String(c.max_uses)) : ''}${ult ? `<div class="hint">Vale hasta ${codFecha(ult)}</div>` : ''}</td>
-      <td>${esc(String(c.active_now))}</td><td>${esc(String(c.coffees))}${c.uses ? `<div class="hint">${esc(String(c.used_coffee))} de ${esc(String(c.uses))} canjearon</div>` : ''}</td>
-      <td>${esc(String(c.converted))}<div class="hint">${codPct(c.converted, c.uses)}</div></td>
-      <td><span class="badge ${st[1]}">${st[0]}</span></td>
-      <td style="white-space:nowrap"><button class="btn sm sec" data-codusers="${esc(c.code)}">${abierto ? 'Ocultar' : 'Personas'}</button> <button class="btn sm sec" data-codedit="${esc(c.code)}">Editar</button> <button class="btn sm ${c.active ? 'ghost' : ''}" data-codtog="${esc(c.code)}" data-on="${c.active ? '0' : '1'}">${c.active ? 'Pausar' : 'Reactivar'}</button> <button class="btn sm cod-del" data-coddel="${esc(c.code)}" title="Dar de baja ${esc(c.code)}" aria-label="Dar de baja ${esc(c.code)}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Dar de baja</button></td></tr>${abierto ? codUsers(c.code) : ''}`;
+    const meta = [COD_CANAL[c.channel] || c.channel, c.days + ' días gratis', ult ? 'vale hasta ' + codFecha(ult) : 'sin vencimiento'].map(esc).join(' · ');
+    return `<div class="cod-it${c.active ? '' : ' off'}">
+      <div class="cod-id"><div class="cod-nm"><b>${esc(c.code)}</b><span class="badge ${st[1]}">${st[0]}</span></div>${c.label ? `<div class="cod-lb">${esc(c.label)}</div>` : ''}<div class="hint">${meta}</div>${c.notes ? `<div class="hint cod-nt">${esc(c.notes)}</div>` : ''}</div>
+      <div class="cod-st">${stat(esc(String(c.uses)) + (c.max_uses ? '<small> / ' + esc(String(c.max_uses)) + '</small>' : ''), 'Usos')}${stat(esc(String(c.active_now)), 'En prueba')}${stat(esc(String(c.coffees)), c.uses ? esc(String(c.used_coffee)) + ' de ' + esc(String(c.uses)) + ' canjearon' : 'Cafés')}${stat(esc(String(c.converted)) + (c.uses ? '<small> · ' + codPct(c.converted, c.uses) + '</small>' : ''), 'Suscriptos')}</div>
+      <div class="cod-ac"><button class="btn sm sec" data-codusers="${esc(c.code)}" aria-expanded="${abierto}">${abierto ? 'Ocultar personas' : 'Personas'}</button><button class="btn sm sec" data-codedit="${esc(c.code)}">Editar</button><button class="btn sm ${c.active ? 'sec' : ''}" data-codtog="${esc(c.code)}" data-on="${c.active ? '0' : '1'}">${c.active ? 'Pausar' : 'Reactivar'}</button><button class="cod-x" data-coddel="${esc(c.code)}" title="Dar de baja ${esc(c.code)}" aria-label="Dar de baja ${esc(c.code)}">Dar de baja</button></div>
+      ${abierto ? codUsers(c.code) : ''}</div>`;
   }).join('');
   /* Historial: códigos dados de baja, con sus resultados (solo lectura) */
   const hrows = H.map((c) => {
@@ -5959,12 +6046,11 @@ function liveCodigos() {
       <td>${codFecha(c.created_at)}</td><td>${codFecha(c.deleted_at)}${c.deleted_by ? `<div class="hint">${esc(c.deleted_by)}</div>` : ''}</td>
       <td>${esc(String(c.uses))}</td><td>${esc(String(c.coffees))}${c.uses ? `<div class="hint">${esc(String(c.used_coffee))} de ${esc(String(c.uses))} canjearon</div>` : ''}</td>
       <td>${esc(String(c.converted))}<div class="hint">${codPct(c.converted, c.uses)}</div></td>
-      <td><button class="btn sm sec" data-codusers="${esc(c.code)}">${abierto ? 'Ocultar' : 'Personas'}</button></td></tr>${abierto ? codUsers(c.code) : ''}`;
+      <td><button class="btn sm sec" data-codusers="${esc(c.code)}">${abierto ? 'Ocultar' : 'Personas'}</button></td></tr>${abierto ? `<tr><td colspan="9">${codUsers(c.code)}</td></tr>` : ''}`;
   }).join('');
   const hist = `<details class="card fold" ${COD.histOpen ? 'open' : ''} data-codhist><summary><h2>Historial de códigos dados de baja (${H.length})</h2></summary>${H.length ? `<div style="overflow-x:auto;margin-top:8px"><table><tr><th>Código</th><th>Canal</th><th>Prueba</th><th>Creado</th><th>Dado de baja</th><th>Usos</th><th>Cafés</th><th>Suscriptos</th><th></th></tr>${hrows}</table></div><p class="hint" style="margin-top:10px">Un código dado de baja ya no se puede usar en la app ni volver a crear con el mismo nombre. Las pruebas que estaban en curso siguen hasta su fecha.</p>` : '<p class="muted" style="margin-top:8px">Todavía no diste de baja ningún código.</p>'}</details>`;
-  const tabla = `<div class="card"><h2>Códigos</h2>${L.length ? `<div style="overflow-x:auto"><table><tr><th>Código</th><th>Canal</th><th>Prueba</th><th>Usos</th><th>En prueba</th><th>Cafés</th><th>Suscriptos</th><th>Estado</th><th></th></tr>${rows}</table></div>` : '<p class="muted" style="margin-top:8px">Todavía no hay códigos. Creá el primero acá abajo.</p>'}
-  <p class="hint" style="margin-top:10px">"Suscriptos" cuenta a quienes autorizaron la suscripción en Mercado Pago después de activar el código. Pausar un código no corta las pruebas que ya están en curso.</p></div>`;
-  return head + off + k + tabla + codForm() + hist;
+  const tabla = `<div class="card"><h2>Códigos activos y pausados <span class="cod-n">${L.length}</span></h2>${L.length ? `<div class="cod-list">${rows}</div>` : '<p class="muted" style="margin-top:8px">Todavía no hay códigos. Tocá "+ Crear código" para hacer el primero.</p>'}</div>`;
+  return head + off + ((COD.edit || COD.formOpen) ? codForm() : '') + k + tabla + hist;
 }
 
 /* Navegación: nueva sección "Códigos" en el menú del admin. */
@@ -6006,9 +6092,10 @@ liveBind = function () {
     const x = await api._rpc('admin_save_trial_code', { p_code: code, p_channel: $('#cd_ch').value, p_label: ($('#cd_lb').value || '').trim() || null, p_days: days, p_max_uses: max, p_expires: exp, p_active: e.code ? e.active !== false : true, p_notes: ($('#cd_notes').value || '').trim() || null });
     b.disabled = false;
     if (!x.ok) return toast(/INVALID_CODE_FORMAT/.test(x.error || '') ? 'El código va con letras y números, sin espacios.' : /CODE_DELETED/.test(x.error || '') ? 'Ese código se dio de baja. Elegí otro nombre.' : x.error);
-    COD.edit = null; toast(e.code ? 'Código guardado.' : 'Código ' + code + ' creado. Ya se puede usar en la app.'); codLoad(true);
+    COD.edit = null; COD.formOpen = false; toast(e.code ? 'Código guardado.' : 'Código ' + code + ' creado. Ya se puede usar en la app.'); codLoad(true);
   }));
-  $a('[data-codcancel]', (b) => (b.onclick = () => { COD.edit = null; render(); }));
+  $a('[data-codcancel]', (b) => (b.onclick = () => { COD.edit = null; COD.formOpen = false; render(); }));
+  $a('[data-codnew]', (b) => (b.onclick = () => { COD.edit = null; COD.formOpen = true; render(); const f = document.getElementById('codform'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'start' }); const i = document.getElementById('cd_code'); if (i) i.focus({ preventScroll: true }); } }));
   $a('[data-codedit]', (b) => (b.onclick = () => { COD.edit = ((COD.data || {}).codes || []).find((c) => c.code === b.dataset.codedit) || null; render(); const f = document.getElementById('codform'); if (f) f.scrollIntoView({ behavior: 'smooth' }); }));
   $a('[data-codusers]', (b) => (b.onclick = async () => {
     const c = b.dataset.codusers;
