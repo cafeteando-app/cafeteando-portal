@@ -1809,6 +1809,12 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 @media(max-width:1100px){.cod-it{grid-template-columns:1fr}.cod-ac{justify-content:flex-start}}
 @media(max-width:700px){.cod-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cod-st{grid-template-columns:repeat(2,minmax(0,1fr))}.cod-fg{grid-template-columns:1fr 1fr}.cod-fg .field:first-child,.cod-fg .field:nth-child(3){grid-column:1/-1}}
 
+/* Admin · buscador de Locales adheridos */
+.lq-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lq-wrap{margin-left:auto;flex:0 1 300px;min-width:200px}
+.lq-wrap input{width:100%;margin:0}
+@media(max-width:700px){.lq-wrap{margin-left:0;flex:1 1 100%}}
+
 </style>
 </head>
 <body>
@@ -3603,7 +3609,8 @@ adminEquipo = function () {
 };
 
 const stk = (c) => (Number.isFinite(+c.stock) ? +c.stock : 0);
-let lvis = false;
+let lvis = false, lq = '';
+const lqNorm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function liveInvit() {
   const ALL = (LIVE_ADMIN.cafes || []).slice(), nVis = ALL.filter((c) => c.active).length;
   const stVis = ALL.filter((c) => c.active).reduce((a, c) => a + stk(c), 0), stHid = ALL.filter((c) => !c.active).reduce((a, c) => a + stk(c), 0);
@@ -3616,12 +3623,13 @@ function liveInvit() {
     const st = c.claimed ? '<span class="badge b-aprobado">Adherido</span>' : c.invite ? `<span class="badge b-pendiente">Invitación enviada</span><div class="hint">${esc(c.invite.email)}</div>` : '<span class="badge b-borrador">Sin invitar</span>';
     const ver = (rq ? `<button class="btn sm sec" data-sel="${rq.id}">Ver</button>` : '') + ` <button class="btn sm sec" data-fphoto="${c.id}" data-fname="${esc(c.name)}" title="Elegir la foto que la app muestra en recomendaciones y portada">★ Foto principal</button>`;
     const inv = c.claimed ? '' : c.invite ? `<button class="btn sm sec" data-reinv="${c.id}" data-reinvm="${esc(c.invite.email)}">Reenviar mail</button> <button class="btn sm sec" data-copyinv="${c.invite.token}">Copiar link</button> <button class="btn sm bad" data-revinv="${c.id}">Anular</button>` : `<button class="btn sm" data-inv="${c.id}" data-invn="${esc(c.name)}">Invitar</button>`;
-    return `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.neighborhood || '—')}</td><td><select data-ctipo="${c.id}" data-ctipon="${esc(c.name)}" aria-label="Tipo de ${esc(c.name)}"><option value="especialidad" ${c.category === 'clasica' ? '' : 'selected'}>Especialidad</option><option value="clasica" ${c.category === 'clasica' ? 'selected' : ''}>Clásica</option></select></td><td><select data-cdine="${c.id}" data-cdinen="${esc(c.name)}" aria-label="Consumo de ${esc(c.name)}"><option value="1" ${c.dineIn === false ? '' : 'selected'}>En el local${c.takeAway ? ' + take away' : ''}</option><option value="0" ${c.dineIn === false ? 'selected' : ''}>Solo take away</option></select></td><td>${rq ? (rq.brTot > 1 ? `<span class="badge b-pendiente">Sucursal ${rq.brNum} de ${rq.brTot}</span>` : '<span class="muted">Única</span>') : '<span class="muted">—</span>'}</td><td>${c.active ? '<span class="badge b-aprobado">Visible</span>' : '<span class="badge b-pendiente">No visible</span>'}</td><td style="text-align:center"><b>${stk(c)}</b></td><td>${st}</td><td style="white-space:nowrap;text-align:right">${ver} ${inv}</td></tr>`;
+    const key = lqNorm([c.name, c.neighborhood, c.invite && c.invite.email].filter(Boolean).join(' '));
+    return `<tr data-lq="${esc(key)}"${lq && !key.includes(lqNorm(lq)) ? ' style="display:none"' : ''}><td><b>${esc(c.name)}</b></td><td>${esc(c.neighborhood || '—')}</td><td><select data-ctipo="${c.id}" data-ctipon="${esc(c.name)}" aria-label="Tipo de ${esc(c.name)}"><option value="especialidad" ${c.category === 'clasica' ? '' : 'selected'}>Especialidad</option><option value="clasica" ${c.category === 'clasica' ? 'selected' : ''}>Clásica</option></select></td><td><select data-cdine="${c.id}" data-cdinen="${esc(c.name)}" aria-label="Consumo de ${esc(c.name)}"><option value="1" ${c.dineIn === false ? '' : 'selected'}>En el local${c.takeAway ? ' + take away' : ''}</option><option value="0" ${c.dineIn === false ? 'selected' : ''}>Solo take away</option></select></td><td>${rq ? (rq.brTot > 1 ? `<span class="badge b-pendiente">Sucursal ${rq.brNum} de ${rq.brTot}</span>` : '<span class="muted">Única</span>') : '<span class="muted">—</span>'}</td><td>${c.active ? '<span class="badge b-aprobado">Visible</span>' : '<span class="badge b-pendiente">No visible</span>'}</td><td style="text-align:center"><b>${stk(c)}</b></td><td>${st}</td><td style="white-space:nowrap;text-align:right">${ver} ${inv}</td></tr>`;
   };
   return `<div class="top"><div><h1>Locales adheridos</h1><p class="muted">Todos los locales de la red. Los que ya estaban cargados en la app se invitan desde acá con el email del dueño: crea su clave en el portal y reclama su local.</p></div></div>
   <div class="grid g3" style="margin-bottom:14px"><div class="card" style="margin:0"><div class="muted">Cupos visibles en la app</div><div class="kpi">${stVis}</div><div class="hint">${nVis} local${nVis === 1 ? '' : 'es'} visible${nVis === 1 ? '' : 's'} · por día</div></div><div class="card" style="margin:0"><div class="muted">Cupos de locales no visibles</div><div class="kpi">${stHid}</div><div class="hint">${ALL.length - nVis} local${ALL.length - nVis === 1 ? '' : 'es'} sin mostrar</div></div><div class="card" style="margin:0"><div class="muted">Total de cupos</div><div class="kpi">${stVis + stHid}</div><div class="hint">${ALL.length} locales cargados</div></div></div>
-  <div class="chips" style="margin-bottom:12px"><button class="chip${lvis ? ' on' : ''}" data-lvis="1">Visibles en la app (${nVis})</button> <button class="chip${lvis ? '' : ' on'}" data-lvis="0">Todos (${ALL.length})</button></div>
-  <div class="card"><table><tr><th>Local</th><th>Barrio</th><th>Tipo</th><th>Consumo</th><th>Sucursal</th><th>En la app</th><th style="text-align:center">Cupos por día</th><th>Estado</th><th></th></tr>${C.map(row).join('') || '<tr><td colspan="9" class="muted">No hay locales.</td></tr>'}</table></div>`;
+  <div class="chips lq-bar" style="margin-bottom:12px"><button class="chip${lvis ? ' on' : ''}" data-lvis="1">Visibles en la app (${nVis})</button> <button class="chip${lvis ? '' : ' on'}" data-lvis="0">Todos (${ALL.length})</button><span class="lq-wrap"><label class="sr" for="lq">Buscar local</label><input id="lq" type="search" placeholder="Buscar local o barrio…" value="${esc(lq)}" autocomplete="off"></span></div>
+  <div class="card"><table><tr><th>Local</th><th>Barrio</th><th>Tipo</th><th>Consumo</th><th>Sucursal</th><th>En la app</th><th style="text-align:center">Cupos por día</th><th>Estado</th><th></th></tr>${C.map(row).join('') || '<tr><td colspan="9" class="muted">No hay locales.</td></tr>'}<tr data-lqnone style="display:none"><td colspan="9" class="muted">Ningún local coincide con la búsqueda.</td></tr></table></div>`;
 }
 
 adminDet = function (r) {
@@ -3667,6 +3675,14 @@ function liveBind() {
     onOk: async () => { const x = await api.adminRemoveStockEx(b.dataset.rmex); if (!x.ok) return toast(x.error); await reload('Excepción quitada.'); } })));
   $a('[data-kgo]', (b) => { const go = () => { const [t, v] = b.dataset.kgo.split(':'); lvis = b.dataset.kgo === 'v:activos'; if (t === 'f') { ff = v; fq = ''; aview = 'lista'; } else { aview = v; fq = ''; } render(); window.scrollTo(0, 0); }; b.onclick = go; b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; });
   $a('[data-lvis]', (b) => (b.onclick = () => { lvis = b.dataset.lvis === '1'; render(); }));
+  $a('#lq', (inp) => {
+    const apply = () => {
+      lq = inp.value; const q = lqNorm(lq.trim()); let n = 0;
+      document.querySelectorAll('tr[data-lq]').forEach((tr) => { const ok = !q || tr.dataset.lq.includes(q); tr.style.display = ok ? '' : 'none'; if (ok) n++; });
+      const none = document.querySelector('tr[data-lqnone]'); if (none) none.style.display = q && !n ? '' : 'none';
+    };
+    inp.oninput = apply; apply();
+  });
   $a('[data-draftrem]', (b) => (b.onclick = () => confirmModal({ title: '¿Enviar recordatorio?', text: 'Le llega un mail a ' + (b.dataset.dname || 'este comercio') + ' para que complete la carga y la envíe a revisión. Le dice qué le falta y le deja un link directo a ese paso.', ok: 'Enviar',
     onOk: async () => { const x = await api.adminSendDraftReminder(b.dataset.draftrem); if (!x.ok) return toast(/ALREADY_SENT/.test(x.error || '') ? 'Ya se le mandó un recordatorio.' : /NOT_CONFIRMED/.test(x.error || '') ? 'El comercio no confirmó su mail.' : x.error); await reload('Recordatorio enviado.'); } })));
   $a('[data-addadm]', (b) => (b.onclick = async () => {
