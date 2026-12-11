@@ -1881,6 +1881,7 @@ button.apv-rb{cursor:pointer}
 .apv-type{display:inline-flex;align-items:center;gap:4px;align-self:center;background:#A966491f;color:#764733;border-radius:999px;padding:3px 8px;font-size:11px;font-weight:700}
 
 .apv-adem{margin:10px 0 0;font-size:14px;line-height:1.4;color:#2A1A12}
+.shell.mp .cols2.pv2a{gap:20px}
 
 </style>
 </head>
@@ -6492,6 +6493,7 @@ function pv2Adh(h) {
   h = h.replace('<div class="cols2"><div>', '<div class="cols2 pv2a"><div>');
   h = h.replace('<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">', '<div class="card pv2-send" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">');
   h = h.replace('fotos (mínimo 3).', 'al menos 1 foto (ideal 3).');
+  h = h.replace(/<summary>¿Qué datos son obligatorios\?<\/summary>[\s\S]*?<\/details>/, '<summary>¿Qué necesitamos para tu alta?</summary><p style="margin:8px 0 4px"><b>Para enviar tu solicitud:</b> el nombre del local, tus datos de contacto (nombre, rol y teléfono o WhatsApp), la dirección, los días y horarios, el cupo diario (desde 4 cafés), al menos un servicio, el logo y 1 foto (mejor si son 3).</p><p style="margin:4px 0"><b>Si querés, también podés sumar:</b> razón social, CUIT, redes, cómo nos conociste, link de Google Maps, una descripción, beneficios adicionales y algún comentario para nosotros. Todo eso nos ayuda a conocerte mejor.</p></details>');
   return h;
 }
 
