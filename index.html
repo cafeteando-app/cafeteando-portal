@@ -1896,7 +1896,7 @@ button.apv-hp{border:0;font-family:'Red Hat Display',sans-serif;cursor:pointer}
 .apv-week div.hoy{font-weight:800}.apv-week div.hoy span:first-child{color:#A96649}.apv-week div.hoy span:last-child{color:#2A1A12}
 
 /* Modal "Así te ven en la app": mismo tamaño que el celular de Mi cafetería (280 × 540, contenido al 70,4 %) */
-.apv-z{zoom:.704}
+.apv-z{zoom:var(--apvz,.704)}
 .apv-dots2{display:flex;justify-content:center;gap:6px;margin-top:8px}
 .apv-dots2 i{width:6px;height:6px;border-radius:3px;background:#A9664947;transition:width .2s,background .2s}
 .apv-dots2 i.on{width:16px;background:#A96649}
@@ -6799,11 +6799,26 @@ function apvMas(d) {
   </div>`;
 }
 
+/* Tamaño del celular del modal: misma proporción que el de Mi cafetería (280 × 540), lo más grande que entre
+   en la pantalla (hasta el tamaño real de la app: 375 px de ancho). */
+function apvFit(m) {
+  const ph = m.querySelector('.apv-phone'), sc = m.querySelector('.apv-scr'), card = m.querySelector('.apv-card');
+  if (!ph || !sc) return;
+  const maxH = Math.max(420, window.innerHeight - 190), maxW = Math.min(window.innerWidth - 56, 391);
+  let w = Math.min(maxW, maxH * 280 / 540), h = w * 540 / 280;
+  w = Math.round(w); h = Math.round(h);
+  ph.style.width = w + 'px'; sc.style.height = (h - 16) + 'px'; sc.style.minHeight = '0';
+  if (card) card.style.maxWidth = (w + 32) + 'px';
+  m.style.setProperty('--apvz', ((w - 16) / 375).toFixed(4));
+}
+window.addEventListener('resize', () => { const m = document.getElementById('apv'); if (m) apvFit(m); });
+
 function apvRender() {
   const m = document.getElementById('apv');
   if (!m) return;
   const d = apvData(), sc = m.querySelector('.apv-scr'), top = sc ? sc.scrollTop : 0;
   m.querySelector('.apv-tabs').innerHTML = [['res', 'Resumen'], ['mas', 'Descubrir más']].map(([k, l]) => `<button type="button" class="${APV.tab === k ? 'on' : ''}" data-apv-tab="${k}" aria-pressed="${APV.tab === k}">${l}</button>`).join('');
+  apvFit(m);
   m.querySelector('.apv-scr').innerHTML = `<div class="apv-z">${APV.tab === 'res' ? apvResumen(d) : apvMas(d)}</div>`;
   if (sc) sc.scrollTop = APV.keep ? top : 0;
   APV.keep = false;
