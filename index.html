@@ -1818,13 +1818,13 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 @media(max-width:700px){.lq-wrap{margin-left:0;flex:1 1 100%}}
 /* Vista previa del local en la app (99d-app-preview.js) */
 .top .apv-open{align-self:center;flex:none}
-.apv-card{width:100%;max-width:440px;padding:16px}
+.apv-card{width:100%;max-width:330px;padding:16px}
 .apv-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .apv-tabs{display:flex;gap:4px;background:var(--line,#eee);border-radius:999px;padding:4px;margin-bottom:12px}
 .apv-tabs button{flex:1;border:0;background:transparent;border-radius:999px;padding:8px 10px;font:600 13.5px 'Red Hat Display',sans-serif;color:inherit;cursor:pointer}
 .apv-tabs button.on{background:#fff;color:#2A1A12;box-shadow:0 1px 4px #0002}
-.apv-phone{width:100%;max-width:391px;margin:0 auto;border:8px solid #2A1A12;border-radius:36px;overflow:hidden;background:#fff;box-shadow:0 12px 30px #2a1a1240}
-.apv-scr{height:min(640px,calc(100vh - 230px));min-height:420px;overflow-y:auto;overflow-x:hidden;background:#fff;color:#2A1A12;font-family:'Red Hat Display',sans-serif;text-align:left;scrollbar-width:none}
+.apv-phone{width:280px;max-width:100%;margin:0 auto;border:8px solid #2A1A12;border-radius:36px;overflow:hidden;background:#fff;box-shadow:0 12px 30px #2a1a1240}
+.apv-scr{height:min(524px,calc(100vh - 210px));min-height:380px;overflow-y:auto;overflow-x:hidden;background:#fff;color:#2A1A12;font-family:'Red Hat Display',sans-serif;text-align:left;scrollbar-width:none}
 .apv-scr::-webkit-scrollbar{display:none}
 .apv-scr b{font-weight:700}
 .apv-hero{position:relative;overflow:hidden;background:#764733}
@@ -1894,6 +1894,12 @@ button.apv-hp{border:0;font-family:'Red Hat Display',sans-serif;cursor:pointer}
 .apv-week div{display:flex;justify-content:space-between;padding:4px 0;font-size:13.5px;font-weight:500;color:#2A1A12}
 .apv-week div span:last-child{color:#8C7A6E}.apv-week .cerr{color:#C0392B!important}
 .apv-week div.hoy{font-weight:800}.apv-week div.hoy span:first-child{color:#A96649}.apv-week div.hoy span:last-child{color:#2A1A12}
+
+/* Modal "Así te ven en la app": mismo tamaño que el celular de Mi cafetería (280 × 540, contenido al 70,4 %) */
+.apv-z{zoom:.704}
+.apv-dots2{display:flex;justify-content:center;gap:6px;margin-top:8px}
+.apv-dots2 i{width:6px;height:6px;border-radius:3px;background:#A9664947;transition:width .2s,background .2s}
+.apv-dots2 i.on{width:16px;background:#A96649}
 
 </style>
 </head>
@@ -6781,7 +6787,7 @@ function apvMas(d) {
     ${d.insta ? `<p class="apv-ig">@${esc(d.insta)}</p>` : ''}
     <p class="apv-desc dark">${esc(d.desc || APV_GEN)}</p>
     ${t('Cafés que podés canjear')}
-    ${d.coffees.length ? `<div class="apv-cafes">${d.coffees.map((c) => `<div class="apv-cc"><i class="apv-ccimg">${apvIco('cafe', 34, '#A96649')}${typeof cmPhoto === 'function' ? `<img src="${cmPhoto(cmKeyOf(c))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</i><b>${esc(c)}</b></div>`).join('')}</div><p class="apv-ilus">Imágenes ilustrativas</p>`
+    ${d.coffees.length ? `<div class="apv-cafes">${d.coffees.map((c) => `<div class="apv-cc"><i class="apv-ccimg">${apvIco('cafe', 34, '#A96649')}${typeof cmPhoto === 'function' ? `<img src="${cmPhoto(cmKeyOf(c))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</i><b>${esc(c)}</b></div>`).join('')}</div>${d.coffees.length > 2 ? `<div class="apv-dots2">${d.coffees.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}<p class="apv-ilus">Imágenes ilustrativas</p>`
       : '<div class="apv-ask"><b>Consultar en el local</b><span>Para conocer cuáles son los cafés, preguntá en el mostrador.</span></div>'}
     ${d.menu ? `<div class="apv-crema">${apvIco('book', 19)}<b>Ver menú</b>${apvIco('chev', 22)}</div>` : ''}
     ${d.ben.length ? t(d.ben.length === 1 ? 'Beneficio adicional' : 'Beneficios adicionales') + d.ben.map((b) => `<div class="apv-ben">${apvIco('tag', 22, '#A96649')}<div><b>${esc(b)}</b><span>Para todos los usuarios de Cafeteando</span></div></div>`).join('') : ''}
@@ -6798,7 +6804,7 @@ function apvRender() {
   if (!m) return;
   const d = apvData(), sc = m.querySelector('.apv-scr'), top = sc ? sc.scrollTop : 0;
   m.querySelector('.apv-tabs').innerHTML = [['res', 'Resumen'], ['mas', 'Descubrir más']].map(([k, l]) => `<button type="button" class="${APV.tab === k ? 'on' : ''}" data-apv-tab="${k}" aria-pressed="${APV.tab === k}">${l}</button>`).join('');
-  m.querySelector('.apv-scr').innerHTML = APV.tab === 'res' ? apvResumen(d) : apvMas(d);
+  m.querySelector('.apv-scr').innerHTML = `<div class="apv-z">${APV.tab === 'res' ? apvResumen(d) : apvMas(d)}</div>`;
   if (sc) sc.scrollTop = APV.keep ? top : 0;
   APV.keep = false;
 }
@@ -6846,6 +6852,17 @@ if (typeof mCafe === 'function') {
 if (typeof previewApp === 'function') {
   previewApp = function () { pvMode = 'detail'; return `<div class="apv-mini">${apvResumen(apvData())}</div>`; };
 }
+
+/* Puntitos debajo de los cafés del canje: marcan cuál se ve al deslizar (como el carrusel de beneficios de la app). */
+document.addEventListener('scroll', (e) => {
+  const row = e.target && e.target.classList && e.target.classList.contains('apv-cafes') ? e.target : null;
+  if (!row) return;
+  const dots = row.parentElement && row.parentElement.querySelector('.apv-dots2');
+  if (!dots) return;
+  const n = dots.children.length, max = row.scrollWidth - row.clientWidth;
+  const i = max > 0 ? Math.round((row.scrollLeft / max) * (n - 1)) : 0;
+  [...dots.children].forEach((x, k) => x.classList.toggle('on', k === i));
+}, true);
 
 </script>
 </body>
