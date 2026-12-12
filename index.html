@@ -1862,7 +1862,12 @@ button.apv-rb{cursor:pointer}
 .apv-body{padding:4px 20px 24px}
 .apv-t{margin:22px 0 10px;font:800 17px 'Red Hat Display',sans-serif;color:#2A1A12}
 .apv-cafes{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none}
-.apv-cc{flex:none;width:108px;height:104px;border-radius:16px;background:#F2EEE5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px;text-align:center}
+.apv-cc{flex:none;width:116px;display:flex;flex-direction:column;gap:8px;text-align:left}
+.apv-ccimg{position:relative;display:grid;place-items:center;width:116px;height:116px;border-radius:16px;background:#F2EEE5;overflow:hidden}
+.apv-ccimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.apv-ilus{margin:8px 0 0;font-size:11px;color:#8C7A6E}
+.chip.cm-ph{display:inline-flex;align-items:center;gap:8px;padding-left:6px}
+.chip.cm-ph img{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none}
 .apv-cc b{font-size:13px;line-height:1.2}
 .apv-ask{border:1px solid #A9664980;background:#A9664914;border-radius:16px;padding:14px 16px;text-align:center;display:flex;flex-direction:column;gap:4px}
 .apv-ask b{font-weight:800;font-size:15px}.apv-ask span{font-size:13px;color:#8C7A6E}
@@ -5753,6 +5758,9 @@ const CM_LIST = [
   ['Cafés clásicos', [['espresso', 'Espresso'], ['doble_espresso', 'Doble espresso'], ['americano', 'Americano'], ['cold_brew', 'Cold brew'], ['lungo', 'Lungo'], ['ristretto', 'Ristretto']]],
   ['Cafés con leche', [['cortado', 'Cortado'], ['cappuccino', 'Cappuccino'], ['flat_white', 'Flat white'], ['latte', 'Latte'], ['mocaccino', 'Mocaccino'], ['iced_latte', 'Iced latte']]],
 ];
+/* Fotos genéricas de cada café (bucket público coffee-photos, las mismas que usa la app). "Otro" usa otro.jpg. */
+const cmPhoto = (k) => ((window.PORTAL_CONFIG && PORTAL_CONFIG.supabaseUrl) || 'https://srovshfeycyazubjbmzk.supabase.co') + '/storage/v1/object/public/coffee-photos/' + (k || 'otro') + '.jpg';
+const cmKeyOf = (label) => { let k = 'otro'; CM_LIST.forEach(([, it]) => it.forEach(([kk, l]) => { if (l.toLowerCase() === String(label).trim().toLowerCase()) k = kk; })); return k; };
 let CM = { rid: null, loaded: false, feature: false, preview: true, saved: [], sel: null, other: null, busy: false };
 const cmOtherOf = (arr) => { const x = (arr || []).find((i) => String(i).startsWith('otro:')); return x == null ? null : String(x).slice(5); };
 /* selección actual: cafés de la lista + "Otro" (texto libre) */
@@ -5782,11 +5790,12 @@ function coffeeMenuCard() {
   const otherBad = st.otherOn && st.otherTxt.trim().length < 2;
   const n = st.items.length;
   /* formato tira, igual que "Servicios y opciones" */
-  const col = ([t, items]) => `<div class="cm-row"><span class="cm-lbl">${t}</span><div class="chips">${items.map(([k, l]) => `<button type="button" class="chip ${sel.has(k) ? 'on' : ''}" data-cm="${k}" aria-pressed="${sel.has(k)}">${l}</button>`).join('')}</div></div>`;
+  const col = ([t, items]) => `<div class="cm-row"><span class="cm-lbl">${t}</span><div class="chips">${items.map(([k, l]) => `<button type="button" class="chip cm-ph ${sel.has(k) ? 'on' : ''}" data-cm="${k}" aria-pressed="${sel.has(k)}"><img src="${cmPhoto(k)}" alt="" loading="lazy" onerror="this.remove()">${l}</button>`).join('')}</div></div>`;
   /* "Otro" va en su propia fila, aparte de clásicos y con leche */
-  const otherRow = `<div class="cm-row"><span class="cm-lbl">Otro café</span><div class="chips"><button type="button" class="chip ${st.otherOn ? 'on' : ''}" data-cm="otro" aria-pressed="${st.otherOn}">Otro</button></div></div>`;
+  const otherRow = `<div class="cm-row"><span class="cm-lbl">Otro café</span><div class="chips"><button type="button" class="chip cm-ph ${st.otherOn ? 'on' : ''}" data-cm="otro" aria-pressed="${st.otherOn}"><img src="${cmPhoto('otro')}" alt="" loading="lazy" onerror="this.remove()">Otro</button></div></div>`;
   return `<div class="card" id="cm-card"><h2>Café del canje ${CM.preview ? '<span class="badge b-borrador" style="vertical-align:middle" title="Solo lo ves vos: los locales todavía no ven esta sección">Vista previa</span> ' : ''}${tip('Los socios ven en la app qué cafés podés darles en el canje, así no piden uno que no tenés.')}</h2>
     <p class="muted" style="margin:4px 0 12px">Elegí qué cafés ofrecés en el canje: los socios eligen mejor cuando saben qué hay. Si no elegís ninguno, la app les va a decir que consulten en el mostrador.</p>
+    <p class="hint" style="margin:-6px 0 12px">Cada café se muestra en la app con una foto ilustrativa como la de la lista. Para verlo completo, tocá «Ver cómo se ve en la app» en Mi cafetería.</p>
     ${CM_LIST.map(col).join('')}${otherRow}
     ${st.otherOn ? `<div class="field" style="margin:12px 0 0;max-width:420px"><label for="cm_other">¿Qué otro café ofrecés?</label><input id="cm_other" maxlength="60" autocomplete="off" placeholder="Ej: Café de filtro, Chemex, Affogato" value="${esc(st.otherTxt)}" data-cm-other>${otherBad ? '<p class="hint" style="color:var(--danger,#b3261e)">Escribí el nombre del café.</p>' : ''}</div>` : ''}
     <p class="hint" id="cm_st" style="margin:14px 0 0">${cmMsg(n, dirty, otherBad)}</p></div>`;
@@ -6770,7 +6779,7 @@ function apvMas(d) {
   <div class="apv-body">
     <p class="apv-desc dark">${esc(d.desc || APV_GEN)}</p>
     ${t('Cafés que podés canjear')}
-    ${d.coffees.length ? `<div class="apv-cafes">${d.coffees.map((c) => `<div class="apv-cc">${apvIco('cafe', 34, '#A96649')}<b>${esc(c)}</b></div>`).join('')}</div>`
+    ${d.coffees.length ? `<div class="apv-cafes">${d.coffees.map((c) => `<div class="apv-cc"><i class="apv-ccimg">${apvIco('cafe', 34, '#A96649')}${typeof cmPhoto === 'function' ? `<img src="${cmPhoto(cmKeyOf(c))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</i><b>${esc(c)}</b></div>`).join('')}</div><p class="apv-ilus">Imágenes ilustrativas</p>`
       : '<div class="apv-ask"><b>Consultar en el local</b><span>Para conocer cuáles son los cafés, preguntá en el mostrador.</span></div>'}
     ${d.menu ? `<div class="apv-crema">${apvIco('book', 19)}<b>Ver menú</b>${apvIco('chev', 22)}</div>` : ''}
     ${d.ben.length ? t(d.ben.length === 1 ? 'Beneficio adicional' : 'Beneficios adicionales') + d.ben.map((b) => `<div class="apv-ben">${apvIco('tag', 22, '#A96649')}<div><b>${esc(b)}</b><span>Para todos los usuarios de Cafeteando</span></div></div>`).join('') : ''}
