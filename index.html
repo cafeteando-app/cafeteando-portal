@@ -6715,7 +6715,7 @@ function apvData() {
   const sv = APV_SVC.filter(([k]) => svc.has(VAR.indexOf(k)));
   const X = typeof pvExtras === 'function' ? pvExtras() : {};
   const coffees = Array.isArray(X.cafes) ? X.cafes : [];
-  const ta = !!X.ta, menu = X.menu || '', tipo = X.tipo || '';
+  const ta = !!X.ta, menu = X.menu || '', tipo = X.tipo || 'especialidad' /* default de cafes.category: un local nuevo o inactivo (que todavía no se puede leer) entra como especialidad */;
   const a = (addrSel && addrSel.a) || (L() && L().addr) || '', b = (addrSel && addrSel.b) || FD.ad_b || (L() && L().barrio) || '';
   return {
     otros: String(FD.cf_otros || '').trim(), name: (FD.cf_name || FD.ob_name || '').trim() || bizName(), desc: String(FD.cf_desc || '').trim(), addr: a, barrio: b, ph, lg, sv, coffees, ta, menu, tipo,
