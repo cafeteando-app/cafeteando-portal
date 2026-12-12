@@ -1856,19 +1856,19 @@ button.apv-rb{cursor:pointer}
 .apv-btn.out{margin-top:10px;background:#fff;color:#A96649;cursor:pointer}
 .apv-bh{position:relative;overflow:hidden}
 .apv-blur{position:absolute;inset:-20px;width:calc(100% + 40px);height:calc(100% + 40px);object-fit:cover;filter:blur(14px)}
-.apv-grad{position:absolute;inset:0;background:linear-gradient(#00000059,#00000073 70%,#fff)}
-.apv-bhin{position:relative;padding:14px 20px 18px}.apv-bar{display:flex;gap:10px;align-items:center}
-.apv-ig{display:flex;gap:6px;align-items:center;color:#fff;font-weight:600;font-size:14px}
+.apv-grad{position:absolute;inset:0;background:linear-gradient(#00000059 0%,#0000006b 40%,#0000005a 55%,#00000045 68%,#00000029 80%,#0000000f 90%,#fff 100%)}
+.apv-bhin{position:relative;padding:14px 20px 40px}.apv-bar{display:flex;gap:10px;align-items:center}
+.apv-ig{margin:0 0 14px;color:#A96649;font-weight:800;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .apv-body{padding:4px 20px 24px}
 .apv-t{margin:22px 0 10px;font:800 17px 'Red Hat Display',sans-serif;color:#2A1A12}
 .apv-cafes{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none}
-.apv-cc{flex:none;width:116px;display:flex;flex-direction:column;gap:8px;text-align:left}
-.apv-ccimg{position:relative;display:grid;place-items:center;width:116px;height:116px;border-radius:16px;background:#F2EEE5;overflow:hidden}
+.apv-cc{flex:none;width:116px;height:150px;display:flex;flex-direction:column;border-radius:16px;background:#F2EEE5;overflow:hidden;text-align:center}
+.apv-ccimg{position:relative;display:grid;place-items:center;flex:1;min-height:0;background:#F2EEE5;overflow:hidden}
 .apv-ccimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.apv-ilus{margin:8px 0 0;font-size:11px;color:#8C7A6E}
+.apv-ilus{margin:6px 0 0;font-size:12px;color:#8C7A6E}
 .chip.cm-ph{display:inline-flex;align-items:center;gap:8px;padding-left:6px}
 .chip.cm-ph img{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none}
-.apv-cc b{font-size:13px;line-height:1.2}
+.apv-cc b{font-size:13px;line-height:1.2;padding:8px 8px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .apv-ask{border:1px solid #A9664980;background:#A9664914;border-radius:16px;padding:14px 16px;text-align:center;display:flex;flex-direction:column;gap:4px}
 .apv-ask b{font-weight:800;font-size:15px}.apv-ask span{font-size:13px;color:#8C7A6E}
 .apv-crema{margin-top:14px;display:flex;align-items:center;justify-content:center;gap:10px;background:#F2EEE5;border-radius:999px;padding:12px 14px 12px 18px}
@@ -1883,7 +1883,8 @@ button.apv-rb{cursor:pointer}
 @media (max-width:600px){.top .apv-open{width:100%;margin-top:8px}}
 .appprev .apv-mini{zoom:.704;font-family:'Red Hat Display',sans-serif;color:#2A1A12;text-align:left}
 .appprev .apv-mini .apv-hero{height:300px}
-.apv-type{display:inline-flex;align-items:center;gap:4px;align-self:center;background:#A966491f;color:#764733;border-radius:999px;padding:3px 8px;font-size:11px;font-weight:700}
+.apv-type{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;background:#F3E9E4;color:#764733;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:600}.apv-type.cl{background:#EEEBE9;color:#2A1A12}.apv-type svg{fill:currentColor}
+.apv-cons{margin-top:16px;border:1px solid #E6DCD1;background:#A966490a;border-radius:12px;padding:10px 14px;text-align:center;font-weight:500;font-size:13.5px;color:#2A1A12}
 
 .apv-adem{margin:10px 0 0;font-size:14px;line-height:1.4;color:#2A1A12}
 .shell.mp .cols2.pv2a{gap:20px}
@@ -6764,7 +6765,7 @@ function apvResumen(d) {
       <span class="apv-ad">${apvIco('place', 14)}${esc([d.addr, d.barrio].filter((x) => x.trim()).join(' · ') || 'Dirección del local')}</span></div>
       <div class="apv-stk"><span>${d.stock}/${d.stock}</span><small>canjes<br>disponibles</small></div></div>
     <p class="apv-desc ${APV.more ? '' : 'clamp'}">${esc(desc)}</p>${largo ? `<button type="button" class="apv-more" data-apv-more>${APV.more ? 'Ver menos' : 'Ver más'}</button>` : ''}
-    <div class="apv-pill">${consumo}</div>
+    <div class="apv-cons">${consumo}</div>
     ${d.pausas > 0 ? `<div class="apv-paus"><span class="apv-dots"><i></i><i></i><i></i></span>${d.pausas === 1 ? '1 pausa disfrutada' : d.pausas + ' pausas disfrutadas'}</div>` : ''}
     <div class="apv-btn">${apvIco('pad', 18)}Ir a Canjear</div>
     <button type="button" class="apv-btn out" data-apv-tab="mas">Descubrir más ${apvIco('fwd', 18)}</button>
@@ -6775,15 +6776,16 @@ function apvMas(d) {
   const foto = d.ph[0] || d.lg, t = (x) => `<h4 class="apv-t">${x}</h4>`;
   return `<div class="apv-bh">${foto ? `<img class="apv-blur" src="${esc(foto)}" alt="">` : '<div class="apv-blur" style="background:#764733"></div>'}<div class="apv-grad"></div>
     <div class="apv-bhin"><div class="apv-bar"><button type="button" class="apv-rb" data-apv-tab="res" aria-label="Volver">${apvIco('back', 20)}</button><span style="flex:1"></span>${apvRound('fav')}${apvRound('share')}</div>
-    <div class="apv-row" style="align-items:center;margin-top:18px">${apvLogo(d, 72, 16)}<div class="apv-nm"><b class="apv-name w">${esc(d.name)}</b>${d.insta ? `<span class="apv-ig">${apvIco('cam', 17)}@${esc(d.insta)}</span>` : ''}</div></div></div></div>
+    <div class="apv-row" style="align-items:center;margin-top:18px">${apvLogo(d, 72, 16)}<div class="apv-nm"><b class="apv-name w">${esc(d.name)}</b>${d.tipo ? `<span class="apv-type ${d.tipo === 'clasica' ? 'cl' : ''}">${apvIco('cafe', 12)}${d.tipo === 'clasica' ? 'Clásica' : 'Especialidad'}</span>` : ''}</div></div></div></div>
   <div class="apv-body">
+    ${d.insta ? `<p class="apv-ig">@${esc(d.insta)}</p>` : ''}
     <p class="apv-desc dark">${esc(d.desc || APV_GEN)}</p>
     ${t('Cafés que podés canjear')}
     ${d.coffees.length ? `<div class="apv-cafes">${d.coffees.map((c) => `<div class="apv-cc"><i class="apv-ccimg">${apvIco('cafe', 34, '#A96649')}${typeof cmPhoto === 'function' ? `<img src="${cmPhoto(cmKeyOf(c))}" alt="" loading="lazy" onerror="this.remove()">` : ''}</i><b>${esc(c)}</b></div>`).join('')}</div><p class="apv-ilus">Imágenes ilustrativas</p>`
       : '<div class="apv-ask"><b>Consultar en el local</b><span>Para conocer cuáles son los cafés, preguntá en el mostrador.</span></div>'}
     ${d.menu ? `<div class="apv-crema">${apvIco('book', 19)}<b>Ver menú</b>${apvIco('chev', 22)}</div>` : ''}
     ${d.ben.length ? t(d.ben.length === 1 ? 'Beneficio adicional' : 'Beneficios adicionales') + d.ben.map((b) => `<div class="apv-ben">${apvIco('tag', 22, '#A96649')}<div><b>${esc(b)}</b><span>Para todos los usuarios de Cafeteando</span></div></div>`).join('') : ''}
-    ${t('Servicios y opciones')}<div class="apv-chips">${d.tipo ? `<span class="apv-type">${apvIco('cafe', 12)}${d.tipo === 'clasica' ? 'Clásica' : 'Especialidad'}</span>` : ''}${d.sv.length ? d.sv.map(([, l, i]) => `<span class="apv-chip">${apvIco(i, 15, '#A96649')}${esc(l)}</span>`).join('')  : '<span class="apv-mut">Todavía no elegiste servicios.</span>'}</div>${d.otros ? `<p class="apv-adem"><b>Además:</b> ${esc(d.otros)}</p>` : ''}
+    ${d.sv.length || d.otros ? `${t('Servicios y opciones')}${d.sv.length ? `<div class="apv-chips">${d.sv.map(([, l, i]) => `<span class="apv-chip">${apvIco(i, 15, '#A96649')}${esc(l)}</span>`).join('')}</div>` : ''}${d.otros ? `<p class="apv-adem"><b>Además:</b> ${esc(d.otros[0].toUpperCase() + d.otros.slice(1))}</p>` : ''}` : ''}
     ${t('Ubicación')}<div class="apv-map">${apvIco('pin', 44, '#A96649')}</div>
     ${d.addr ? `<div class="apv-loc">${apvIco('place', 18)}<span>${esc([d.addr, d.barrio].filter((x) => x.trim()).join(', '))}</span></div>` : ''}
     <div class="apv-btn">${apvIco('dir', 18)}Cómo llegar</div>
