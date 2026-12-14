@@ -1900,6 +1900,11 @@ button.apv-hp{border:0;font-family:'Red Hat Display',sans-serif;cursor:pointer}
 .apv-dots2{display:flex;justify-content:center;gap:6px;margin-top:8px}
 .apv-dots2 i{width:6px;height:6px;border-radius:3px;background:#A9664947;transition:width .2s,background .2s}
 .apv-dots2 i.on{width:16px;background:#A96649}
+/* Activos por tipo (99e) */
+.rep-col i.at-p,.rep-legend i.at-p{background:linear-gradient(180deg,var(--terracota),var(--terracota-oscuro))}
+.rep-col i.at-m,.rep-legend i.at-m{background:linear-gradient(180deg,#E3B9A3,#CF9A80)}
+.rep-col i.at-c,.rep-legend i.at-c{background:linear-gradient(180deg,#E2B04A,#C08A1E)}
+.rep-col i.at-in{border-radius:0;min-height:0}
 
 </style>
 </head>
@@ -6879,6 +6884,74 @@ document.addEventListener('scroll', (e) => {
   const i = max > 0 ? Math.round((row.scrollLeft / max) * (n - 1)) : 0;
   [...dots.children].forEach((x, k) => x.classList.toggle('on', k === i));
 }, true);
+
+</script>
+<script>
+/* ===== Activos por tipo (panel admin) =====
+   Socios pagos (membresía activa con al menos un cobro aprobado), en prueba de Mercado Pago
+   (activa, sin cobro todavía) y en prueba con código (código vigente, sin membresía).
+   Datos: RPC admin_report_active_types(p_days). Se muestra en Resumen y en Reportes → Membresías. */
+const ACTT = { data: null, at: 0, loading: false, error: null };
+function actLoad(force) {
+  if (!api.live || ACTT.loading) return;
+  if (!force && ACTT.data && Date.now() - ACTT.at < 60000) return;
+  ACTT.loading = true;
+  api._rpc('admin_report_active_types', { p_days: 30 }).then((r) => {
+    ACTT.loading = false;
+    if (r && r.ok) { ACTT.data = r.data; ACTT.at = Date.now(); ACTT.error = null; } else ACTT.error = (r && r.error) || 'No se pudo cargar.';
+    if (view === 'admin' && (aview === 'resumen' || aview === 'reportes')) render();
+  }).catch(() => { ACTT.loading = false; ACTT.error = 'No se pudo cargar.'; });
+}
+const actN = (n) => Number(n || 0).toLocaleString('es-AR');
+
+function actResumen() {
+  actLoad(false);
+  const N = (ACTT.data && ACTT.data.now) || null;
+  const v = (k) => (N ? actN(N[k]) : '—');
+  const tile = (l, val, h) => `<div class="card" style="margin:0"><div class="muted">${l}</div><div class="kpi">${val}</div><div class="hint">${h}</div></div>`;
+  return `<h3 style="margin:22px 0 10px">Socios hoy</h3><div class="grid g3 kg">
+    ${tile('Socios pagos', v('paid'), 'Membresía activa con al menos un cobro')}
+    ${tile('En prueba de Mercado Pago', v('mp_trial'), 'Suscriptos, todavía sin primer cobro')}
+    ${tile('En prueba con código', v('code_trial'), 'Código vigente, sin suscripción')}</div>
+    <p class="hint" style="margin-top:8px">${N ? `Además: ${actN(N.cancelled_access)} cancelaron y siguen con días vigentes · ${actN(N.lifetime)} vitalicios. ` : ''}La evolución día a día está en Reportes → Membresías.</p>`;
+}
+
+function actChart() {
+  actLoad(false);
+  if (!ACTT.data) return `<div class="card"><h2>Activos por tipo, día a día</h2><p class="muted">${ACTT.error ? esc(ACTT.error) : 'Cargando…'}</p></div>`;
+  const S = ACTT.data.series || [], N = ACTT.data.now || {};
+  const tot = (x) => (x.paid || 0) + (x.mp_trial || 0) + (x.code_trial || 0);
+  const max = Math.max(1, ...S.map(tot));
+  const step = S.length > 14 ? 5 : 1;
+  const h = (n) => Math.round((n / max) * 100);
+  const cols = S.map((x, i) => {
+    const t = tot(x);
+    const segs = [['c', x.code_trial], ['m', x.mp_trial], ['p', x.paid]].filter((s) => s[1] > 0)
+      .map((s, j) => `<i class="at-${s[0]}${j ? ' at-in' : ''}" style="height:${h(s[1])}%"></i>`).join('');
+    const lbl = `${repDate(x.day)}: ${t} en total · ${x.paid || 0} pagos · ${x.mp_trial || 0} en prueba MP · ${x.code_trial || 0} con código`;
+    return `<div class="rep-col" title="${lbl}" aria-label="${lbl}"><span class="rep-v">${t || ''}</span>${segs}<small>${i % step === 0 || i === S.length - 1 ? repDate(x.day) : ''}</small></div>`;
+  }).join('');
+  return `<div class="card"><h2>Activos por tipo, día a día</h2>
+    <p class="hint">Hoy: <b>${actN(N.paid)}</b> socios pagos · <b>${actN(N.mp_trial)}</b> en prueba de Mercado Pago · <b>${actN(N.code_trial)}</b> en prueba con código. Últimos 30 días; pasá el mouse por una columna para ver el detalle.</p>
+    <div class="rep-barsw"><div class="rep-bars" role="img" aria-label="Activos por tipo por día">${cols}</div></div>
+    <div class="rep-legend"><span><i class="at-p"></i>Socios pagos</span><span><i class="at-m"></i>En prueba de Mercado Pago</span><span><i class="at-c"></i>En prueba con código</span></div>
+    <p class="hint" style="margin-top:6px">"Pago" = tiene al menos un cobro aprobado. No incluye vitalicios ni a quienes cancelaron con días vigentes.</p></div>`;
+}
+
+const _actResumenBase = adminResumen;
+adminResumen = function () {
+  const b = _actResumenBase();
+  if (!api.live) return b;
+  const mark = '<h3 style="margin:22px 0 10px">Red de comercios';
+  return b.includes(mark) ? b.replace(mark, actResumen() + mark) : b + actResumen();
+};
+const _actMemBase = repMembresias;
+repMembresias = function () {
+  const b = _actMemBase();
+  const mark = '<div class="grid g3 rep-grid">';
+  if (!b.includes(mark)) return b;
+  return b.replace(mark, actChart() + mark).replace('Membresía paga que se renueva sola', 'Pagos y en prueba de Mercado Pago');
+};
 
 </script>
 </body>
