@@ -6145,20 +6145,27 @@ function codPct(a, b) { return b ? Math.round((a / b) * 100) + '%' : '—'; }
 function codForm() {
   const e = COD.edit || {};
   const nuevo = !e.code;
+  const kind = e.kind || COD.kind || 'trial', pr = kind === 'price';
+  const hid = (on) => (on ? '' : ' style="display:none"');
   const opt = (v, l) => `<option value="${v}" ${(e.channel || 'alianza') === v ? 'selected' : ''}>${l}</option>`;
   return `<div class="card cod-form" id="codform"><h2>${nuevo ? 'Crear código' : 'Editar ' + esc(e.code)}</h2>
   <p class="muted">${nuevo ? 'Solo letras y números, sin espacios (4 a 20). Ej: PASITO30, JUANICAFE.' : 'Cambiar los días no afecta a quienes ya activaron este código.'}</p>
   <div class="cod-fg">
     <div class="field"><label for="cd_code">Código</label><input id="cd_code" maxlength="20" placeholder="PASITO30" value="${esc(e.code || '')}" ${nuevo ? '' : 'disabled'} style="text-transform:uppercase;letter-spacing:1px;font-weight:700"></div>
+    <div class="field"><label for="cd_kind">Tipo</label><select id="cd_kind" ${nuevo ? '' : 'disabled'}><option value="trial" ${pr ? '' : 'selected'}>Prueba en la app</option><option value="price" ${pr ? 'selected' : ''}>Descuento en la membresía</option></select></div>
     <div class="field"><label for="cd_ch">Canal</label><select id="cd_ch">${opt('alianza', 'Alianza')}${opt('influencer', 'Influencer')}${opt('cafeteria', 'Cafetería')}${opt('mail', 'Mail')}${opt('otro', 'Otro')}</select></div>
     <div class="field"><label for="cd_lb">Nombre (para vos)</label><input id="cd_lb" maxlength="60" placeholder="Ej: PASITO, Juani" value="${esc(e.label || '')}"></div>
     <div class="field"><label for="cd_aud">Para quién</label><select id="cd_aud"><option value="new" ${(e.audience || 'new') === 'new' ? 'selected' : ''}>Solo nuevos usuarios</option><option value="all" ${e.audience === 'all' ? 'selected' : ''}>Para todos (también ex socios)</option></select></div>
-    <div class="field"><label for="cd_days">Días gratis</label><input id="cd_days" type="number" min="1" max="90" value="${esc(String(e.days || 30))}"></div>
+    <div class="field cod-pr"${hid(pr)}><label for="cd_pp">Precio por mes ($)</label><input id="cd_pp" type="number" min="1" step="1" placeholder="Ej: 6000" value="${e.promo_price ? esc(String(Math.round(e.promo_price))) : ''}"></div>
+    <div class="field cod-pr"${hid(pr)}><label for="cd_pm">Meses con descuento <span class="cod-opt">opcional</span></label><input id="cd_pm" type="number" min="1" max="36" placeholder="Mientras dure" value="${e.promo_months ? esc(String(e.promo_months)) : ''}"></div>
+    <div class="field cod-pr"${hid(pr)}><label for="cd_mpd">Días gratis de Mercado Pago <span class="cod-opt">opcional</span></label><input id="cd_mpd" type="number" min="0" max="90" placeholder="Los de siempre" value="${e.mp_trial_days != null ? esc(String(e.mp_trial_days)) : ''}"></div>
+    <div class="field cod-pr"${hid(pr)}><label for="cd_pe">Fin de la alianza <span class="cod-opt">opcional</span></label><input id="cd_pe" type="date" value="${e.promo_ends_at ? codIso(codUltimoDia(e.promo_ends_at)) : ''}"></div>
+    <div class="field cod-tr"${hid(!pr)}><label for="cd_days">Días gratis</label><input id="cd_days" type="number" min="1" max="90" value="${esc(String(e.days || 30))}"></div>
     <div class="field"><label for="cd_max">Tope de usos <span class="cod-opt">opcional</span></label><input id="cd_max" type="number" min="1" placeholder="Sin tope" value="${e.max_uses ? esc(String(e.max_uses)) : ''}"></div>
     <div class="field"><label for="cd_exp">Vale hasta <span class="cod-opt">opcional</span></label><input id="cd_exp" type="date" value="${e.expires_at ? codIso(codUltimoDia(e.expires_at)) : ''}"></div>
     <div class="field cod-full"><label for="cd_notes">Notas <span class="cod-opt">opcional</span></label><input id="cd_notes" maxlength="200" placeholder="Ej: acuerdo con PASITO, posteo del 15/12" value="${esc(e.notes || '')}"></div>
   </div>
-  <div class="cod-fb"><button class="btn" data-codsave>${nuevo ? 'Crear código' : 'Guardar cambios'}</button><button class="btn sec" data-codcancel>Cancelar</button><span class="hint">Sin tope ni fecha, el código no vence y no tiene límite. "Para todos" lo puede usar también quien ya fue socio o tuvo prueba (una vez por persona y celular), siempre que hoy no tenga membresía.</span></div></div>`;
+  <div class="cod-fb"><button class="btn" data-codsave>${nuevo ? 'Crear código' : 'Guardar cambios'}</button><button class="btn sec" data-codcancel>Cancelar</button><span class="hint">${pr ? 'Descuento: la persona carga el código y se suscribe con Mercado Pago a ese precio. Sin meses, el descuento dura mientras siga suscripta (o hasta el fin de la alianza). Los días gratis de MP vacíos = los de siempre; 0 = cobra desde el primer día. ' : ''}Sin tope ni fecha, el código no vence y no tiene límite. "Para todos" lo puede usar también quien ya fue socio o tuvo prueba (una vez por persona y celular), siempre que hoy no tenga membresía.</span></div></div>`;
 }
 
 function codUsers(code) {
@@ -6172,8 +6179,8 @@ function codUsers(code) {
 function liveCodigos() {
   codLoad(false);
   const D = COD.data;
-  const head = `<div class="top"><div><h1>Códigos de prueba</h1><p class="muted">Días gratis sin pasar por Mercado Pago, para medir cada canal.</p></div><button class="btn" data-codnew>+ Crear código</button></div>
-  <details class="card fold cod-how"><summary><h2>Cómo funcionan</h2></summary><ul class="cod-rules"><li>La persona lo carga en la app: Perfil → "Cargá tu código promocional acá".</li><li><b>Solo nuevos:</b> una prueba por persona y por celular, solo para quien nunca tuvo la membresía ni otro código. <b>Para todos:</b> también ex socios y quien ya tuvo prueba (sirve para recuperar), una vez por persona y celular por código, si hoy no tiene membresía.</li><li>Mercado Pago no cambia: si después se suscribe, recibe igual sus días gratis de MP.</li><li>"Suscriptos" cuenta a quienes autorizaron la suscripción en MP después de activar el código.</li><li>Pausar o dar de baja un código no corta las pruebas que ya están en curso.</li></ul></details>`;
+  const head = `<div class="top"><div><h1>Códigos de prueba</h1><p class="muted">Pruebas gratis en la app y descuentos en la membresía, para medir cada canal.</p></div><button class="btn" data-codnew>+ Crear código</button></div>
+  <details class="card fold cod-how"><summary><h2>Cómo funcionan</h2></summary><ul class="cod-rules"><li>La persona lo carga en la app: Perfil → "Cargá tu código promocional acá".</li><li><b>Solo nuevos:</b> una prueba por persona y por celular, solo para quien nunca tuvo la membresía ni otro código. <b>Para todos:</b> también ex socios y quien ya tuvo prueba (sirve para recuperar), una vez por persona y celular por código, si hoy no tiene membresía.</li><li><b>Descuento en la membresía:</b> la persona se suscribe con Mercado Pago al precio del código, por los meses indicados (o mientras dure la alianza); después pasa sola al precio normal.</li><li>En las pruebas, Mercado Pago no cambia: si después se suscribe, recibe igual sus días gratis de MP.</li><li>"Suscriptos" cuenta a quienes autorizaron la suscripción en MP después de activar el código.</li><li>Pausar o dar de baja un código no corta las pruebas que ya están en curso.</li></ul></details>`;
   if (!D) return head + `<div class="card"><p class="muted">${COD.error ? esc(COD.error) : 'Cargando…'}</p></div>`;
   const T = D.totals || {}, ALL = D.codes || [], L = ALL.filter((c) => !c.deleted_at), H = ALL.filter((c) => c.deleted_at);
   const off = D.enabled === false ? '<div class="card" style="border-left:4px solid var(--warn)"><b>Los códigos están apagados.</b><p class="muted" style="margin-top:4px">La app no muestra "¿Tenés un código?". Se prende con app_config.trial_codes_enabled = true.</p></div>' : '';
@@ -6184,10 +6191,12 @@ function liveCodigos() {
     const st = COD_ESTADO[c.state] || [c.state, 'b-pendiente'];
     const ult = codUltimoDia(c.expires_at);
     const abierto = COD.open === c.code;
-    const meta = [COD_CANAL[c.channel] || c.channel, c.audience === 'all' ? 'Para todos' : 'Solo nuevos', c.days + ' días gratis', ult ? 'vale hasta ' + codFecha(ult) : 'sin vencimiento'].map(esc).join(' · ');
+    const pr = c.kind === 'price', money = (n) => '$' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 0 });
+    const dsc = pr ? 'Descuento: ' + money(c.promo_price) + ' × ' + (c.promo_months ? c.promo_months + (c.promo_months === 1 ? ' mes' : ' meses') : 'mientras dure') + (c.mp_trial_days != null ? ' · ' + c.mp_trial_days + ' días gratis de MP' : '') + (c.promo_ends_at ? ' · alianza hasta ' + codFecha(codUltimoDia(c.promo_ends_at)) : '') : null;
+    const meta = [COD_CANAL[c.channel] || c.channel, c.audience === 'all' ? 'Para todos' : 'Solo nuevos', pr ? dsc : c.days + ' días gratis', ult ? 'vale hasta ' + codFecha(ult) : 'sin vencimiento'].map(esc).join(' · ');
     return `<div class="cod-it${c.active ? '' : ' off'}">
       <div class="cod-id"><div class="cod-nm"><b>${esc(c.code)}</b><span class="badge ${st[1]}">${st[0]}</span></div>${c.label ? `<div class="cod-lb">${esc(c.label)}</div>` : ''}<div class="hint">${meta}</div>${c.notes ? `<div class="hint cod-nt">${esc(c.notes)}</div>` : ''}</div>
-      <div class="cod-st">${stat(esc(String(c.uses)) + (c.max_uses ? '<small> / ' + esc(String(c.max_uses)) + '</small>' : ''), 'Usos')}${stat(esc(String(c.active_now)), 'En prueba')}${stat(esc(String(c.coffees)), c.uses ? esc(String(c.used_coffee)) + ' de ' + esc(String(c.uses)) + ' canjearon' : 'Cafés')}${stat(esc(String(c.converted)) + (c.uses ? '<small> · ' + codPct(c.converted, c.uses) + '</small>' : ''), 'Suscriptos')}</div>
+      <div class="cod-st">${pr ? stat(esc(String(c.uses || 0)) + (c.max_uses ? '<small> / ' + esc(String(c.max_uses)) + '</small>' : ''), 'Usos') + stat(esc(String(c.promo_subs || 0)), 'Suscripciones') + stat(esc(String(c.promo_active || 0)), 'Con promo activa') : stat(esc(String(c.uses)) + (c.max_uses ? '<small> / ' + esc(String(c.max_uses)) + '</small>' : ''), 'Usos') + stat(esc(String(c.active_now)), 'En prueba') + stat(esc(String(c.coffees)), c.uses ? esc(String(c.used_coffee)) + ' de ' + esc(String(c.uses)) + ' canjearon' : 'Cafés') + stat(esc(String(c.converted)) + (c.uses ? '<small> · ' + codPct(c.converted, c.uses) + '</small>' : ''), 'Suscriptos')}</div>
       <div class="cod-ac"><button class="btn sm sec" data-codusers="${esc(c.code)}" aria-expanded="${abierto}">${abierto ? 'Ocultar personas' : 'Personas'}</button><button class="btn sm sec" data-codedit="${esc(c.code)}">Editar</button><button class="btn sm ${c.active ? 'sec' : ''}" data-codtog="${esc(c.code)}" data-on="${c.active ? '0' : '1'}">${c.active ? 'Pausar' : 'Reactivar'}</button><button class="cod-x" data-coddel="${esc(c.code)}" title="Dar de baja ${esc(c.code)}" aria-label="Dar de baja ${esc(c.code)}">Dar de baja</button></div>
       ${abierto ? codUsers(c.code) : ''}</div>`;
   }).join('');
@@ -6195,7 +6204,7 @@ function liveCodigos() {
   const hrows = H.map((c) => {
     const abierto = COD.open === c.code;
     return `<tr><td><b style="letter-spacing:.5px">${esc(c.code)}</b>${c.label ? `<div class="hint">${esc(c.label)}</div>` : ''}${c.notes ? `<div class="hint">${esc(c.notes)}</div>` : ''}</td>
-      <td>${esc(COD_CANAL[c.channel] || c.channel)}<div class="hint">${c.audience === 'all' ? 'Para todos' : 'Solo nuevos'}</div></td><td>${esc(String(c.days))} días</td>
+      <td>${esc(COD_CANAL[c.channel] || c.channel)}<div class="hint">${c.audience === 'all' ? 'Para todos' : 'Solo nuevos'}</div></td><td>${c.kind === 'price' ? 'Descuento $' + esc(Number(c.promo_price || 0).toLocaleString('es-AR')) : esc(String(c.days)) + ' días'}</td>
       <td>${codFecha(c.created_at)}</td><td>${codFecha(c.deleted_at)}${c.deleted_by ? `<div class="hint">${esc(c.deleted_by)}</div>` : ''}</td>
       <td>${esc(String(c.uses))}</td><td>${esc(String(c.coffees))}${c.uses ? `<div class="hint">${esc(String(c.used_coffee))} de ${esc(String(c.uses))} canjearon</div>` : ''}</td>
       <td>${esc(String(c.converted))}<div class="hint">${codPct(c.converted, c.uses)}</div></td>
@@ -6235,20 +6244,26 @@ liveBind = function () {
     const e = COD.edit || {};
     const code = (e.code || ($('#cd_code').value || '')).replace(/\s/g, '').toUpperCase();
     if (!/^[A-Z0-9]{4,20}$/.test(code)) return toast('El código va con letras y números, sin espacios (4 a 20).');
-    const days = num('cd_days');
-    if (!days || days < 1 || days > 90) return toast('Los días gratis van de 1 a 90.');
+    const kind = e.code ? (e.kind || 'trial') : ($('#cd_kind').value || 'trial'), pr = kind === 'price';
+    const days = pr ? null : num('cd_days');
+    if (!pr && (!days || days < 1 || days > 90)) return toast('Los días gratis van de 1 a 90.');
+    const pp = pr ? num('cd_pp') : null, pm = pr ? num('cd_pm') : null, mpd = pr ? num('cd_mpd') : null, pe = pr ? (($('#cd_pe').value || '') || null) : null;
+    if (pr && (!pp || pp < 1)) return toast('Poné el precio por mes del descuento.');
+    if (pm !== null && (pm < 1 || pm > 36)) return toast('Los meses van de 1 a 36 (o vacío = mientras dure).');
+    if (mpd !== null && (mpd < 0 || mpd > 90)) return toast('Los días gratis de Mercado Pago van de 0 a 90 (o vacío = los de siempre).');
     const max = num('cd_max');
     if (max !== null && max < 1) return toast('El tope de usos tiene que ser 1 o más (o vacío).');
     const exp = ($('#cd_exp').value || '') || null;
     { const ya = !e.code && COD.data && (COD.data.codes || []).find((c) => c.code === code); if (ya) return toast(ya.deleted_at ? 'El código ' + code + ' ya existió y se dio de baja. Elegí otro nombre.' : 'Ya existe un código ' + code + '. Usá "Editar".'); }
     b.disabled = true;
-    const x = await api._rpc('admin_save_trial_code', { p_code: code, p_channel: $('#cd_ch').value, p_label: ($('#cd_lb').value || '').trim() || null, p_days: days, p_max_uses: max, p_expires: exp, p_active: e.code ? e.active !== false : true, p_notes: ($('#cd_notes').value || '').trim() || null, p_audience: $('#cd_aud').value });
+    const x = await api._rpc('admin_save_trial_code', { p_code: code, p_channel: $('#cd_ch').value, p_label: ($('#cd_lb').value || '').trim() || null, p_days: days, p_max_uses: max, p_expires: exp, p_active: e.code ? e.active !== false : true, p_notes: ($('#cd_notes').value || '').trim() || null, p_audience: $('#cd_aud').value, p_kind: kind, p_promo_price: pp, p_promo_months: pm, p_mp_trial_days: mpd, p_promo_ends: pe });
     b.disabled = false;
     if (!x.ok) return toast(/INVALID_CODE_FORMAT/.test(x.error || '') ? 'El código va con letras y números, sin espacios.' : /CODE_DELETED/.test(x.error || '') ? 'Ese código se dio de baja. Elegí otro nombre.' : x.error);
     COD.edit = null; COD.formOpen = false; toast(e.code ? 'Código guardado.' : 'Código ' + code + ' creado. Ya se puede usar en la app.'); codLoad(true);
   }));
+  { const k = $('#cd_kind'); if (k && !k.disabled) k.onchange = () => { COD.kind = k.value; const pr = k.value === 'price'; $a('.cod-pr', (f) => (f.style.display = pr ? '' : 'none')); $a('.cod-tr', (f) => (f.style.display = pr ? 'none' : '')); }; }
   $a('[data-codcancel]', (b) => (b.onclick = () => { COD.edit = null; COD.formOpen = false; render(); }));
-  $a('[data-codnew]', (b) => (b.onclick = () => { COD.edit = null; COD.formOpen = true; render(); const f = document.getElementById('codform'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'start' }); const i = document.getElementById('cd_code'); if (i) i.focus({ preventScroll: true }); } }));
+  $a('[data-codnew]', (b) => (b.onclick = () => { COD.edit = null; COD.kind = 'trial'; COD.formOpen = true; render(); const f = document.getElementById('codform'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'start' }); const i = document.getElementById('cd_code'); if (i) i.focus({ preventScroll: true }); } }));
   $a('[data-codedit]', (b) => (b.onclick = () => { COD.edit = ((COD.data || {}).codes || []).find((c) => c.code === b.dataset.codedit) || null; render(); const f = document.getElementById('codform'); if (f) f.scrollIntoView({ behavior: 'smooth' }); }));
   $a('[data-codusers]', (b) => (b.onclick = async () => {
     const c = b.dataset.codusers;
