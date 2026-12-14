@@ -6147,12 +6147,13 @@ function codForm() {
     <div class="field"><label for="cd_code">Código</label><input id="cd_code" maxlength="20" placeholder="PASITO30" value="${esc(e.code || '')}" ${nuevo ? '' : 'disabled'} style="text-transform:uppercase;letter-spacing:1px;font-weight:700"></div>
     <div class="field"><label for="cd_ch">Canal</label><select id="cd_ch">${opt('alianza', 'Alianza')}${opt('influencer', 'Influencer')}${opt('cafeteria', 'Cafetería')}${opt('mail', 'Mail')}${opt('otro', 'Otro')}</select></div>
     <div class="field"><label for="cd_lb">Nombre (para vos)</label><input id="cd_lb" maxlength="60" placeholder="Ej: PASITO, Juani" value="${esc(e.label || '')}"></div>
+    <div class="field"><label for="cd_aud">Para quién</label><select id="cd_aud"><option value="new" ${(e.audience || 'new') === 'new' ? 'selected' : ''}>Solo nuevos usuarios</option><option value="all" ${e.audience === 'all' ? 'selected' : ''}>Para todos (también ex socios)</option></select></div>
     <div class="field"><label for="cd_days">Días gratis</label><input id="cd_days" type="number" min="1" max="90" value="${esc(String(e.days || 30))}"></div>
     <div class="field"><label for="cd_max">Tope de usos <span class="cod-opt">opcional</span></label><input id="cd_max" type="number" min="1" placeholder="Sin tope" value="${e.max_uses ? esc(String(e.max_uses)) : ''}"></div>
     <div class="field"><label for="cd_exp">Vale hasta <span class="cod-opt">opcional</span></label><input id="cd_exp" type="date" value="${e.expires_at ? codIso(codUltimoDia(e.expires_at)) : ''}"></div>
     <div class="field cod-full"><label for="cd_notes">Notas <span class="cod-opt">opcional</span></label><input id="cd_notes" maxlength="200" placeholder="Ej: acuerdo con PASITO, posteo del 15/12" value="${esc(e.notes || '')}"></div>
   </div>
-  <div class="cod-fb"><button class="btn" data-codsave>${nuevo ? 'Crear código' : 'Guardar cambios'}</button><button class="btn sec" data-codcancel>Cancelar</button><span class="hint">Sin tope ni fecha, el código no vence y no tiene límite.</span></div></div>`;
+  <div class="cod-fb"><button class="btn" data-codsave>${nuevo ? 'Crear código' : 'Guardar cambios'}</button><button class="btn sec" data-codcancel>Cancelar</button><span class="hint">Sin tope ni fecha, el código no vence y no tiene límite. "Para todos" lo puede usar también quien ya fue socio o tuvo prueba (una vez por persona y celular), siempre que hoy no tenga membresía.</span></div></div>`;
 }
 
 function codUsers(code) {
@@ -6167,7 +6168,7 @@ function liveCodigos() {
   codLoad(false);
   const D = COD.data;
   const head = `<div class="top"><div><h1>Códigos de prueba</h1><p class="muted">Días gratis sin pasar por Mercado Pago, para medir cada canal.</p></div><button class="btn" data-codnew>+ Crear código</button></div>
-  <details class="card fold cod-how"><summary><h2>Cómo funcionan</h2></summary><ul class="cod-rules"><li>La persona lo carga en la app: Perfil → Ver plan → "¿Tenés un código?".</li><li>Una prueba por persona y por celular, solo para quien nunca tuvo la membresía.</li><li>Mercado Pago no cambia: si después se suscribe, recibe igual sus días gratis de MP.</li><li>"Suscriptos" cuenta a quienes autorizaron la suscripción en MP después de activar el código.</li><li>Pausar o dar de baja un código no corta las pruebas que ya están en curso.</li></ul></details>`;
+  <details class="card fold cod-how"><summary><h2>Cómo funcionan</h2></summary><ul class="cod-rules"><li>La persona lo carga en la app: Perfil → "Cargá tu código promocional acá".</li><li><b>Solo nuevos:</b> una prueba por persona y por celular, solo para quien nunca tuvo la membresía ni otro código. <b>Para todos:</b> también ex socios y quien ya tuvo prueba (sirve para recuperar), una vez por persona y celular por código, si hoy no tiene membresía.</li><li>Mercado Pago no cambia: si después se suscribe, recibe igual sus días gratis de MP.</li><li>"Suscriptos" cuenta a quienes autorizaron la suscripción en MP después de activar el código.</li><li>Pausar o dar de baja un código no corta las pruebas que ya están en curso.</li></ul></details>`;
   if (!D) return head + `<div class="card"><p class="muted">${COD.error ? esc(COD.error) : 'Cargando…'}</p></div>`;
   const T = D.totals || {}, ALL = D.codes || [], L = ALL.filter((c) => !c.deleted_at), H = ALL.filter((c) => c.deleted_at);
   const off = D.enabled === false ? '<div class="card" style="border-left:4px solid var(--warn)"><b>Los códigos están apagados.</b><p class="muted" style="margin-top:4px">La app no muestra "¿Tenés un código?". Se prende con app_config.trial_codes_enabled = true.</p></div>' : '';
@@ -6178,7 +6179,7 @@ function liveCodigos() {
     const st = COD_ESTADO[c.state] || [c.state, 'b-pendiente'];
     const ult = codUltimoDia(c.expires_at);
     const abierto = COD.open === c.code;
-    const meta = [COD_CANAL[c.channel] || c.channel, c.days + ' días gratis', ult ? 'vale hasta ' + codFecha(ult) : 'sin vencimiento'].map(esc).join(' · ');
+    const meta = [COD_CANAL[c.channel] || c.channel, c.audience === 'all' ? 'Para todos' : 'Solo nuevos', c.days + ' días gratis', ult ? 'vale hasta ' + codFecha(ult) : 'sin vencimiento'].map(esc).join(' · ');
     return `<div class="cod-it${c.active ? '' : ' off'}">
       <div class="cod-id"><div class="cod-nm"><b>${esc(c.code)}</b><span class="badge ${st[1]}">${st[0]}</span></div>${c.label ? `<div class="cod-lb">${esc(c.label)}</div>` : ''}<div class="hint">${meta}</div>${c.notes ? `<div class="hint cod-nt">${esc(c.notes)}</div>` : ''}</div>
       <div class="cod-st">${stat(esc(String(c.uses)) + (c.max_uses ? '<small> / ' + esc(String(c.max_uses)) + '</small>' : ''), 'Usos')}${stat(esc(String(c.active_now)), 'En prueba')}${stat(esc(String(c.coffees)), c.uses ? esc(String(c.used_coffee)) + ' de ' + esc(String(c.uses)) + ' canjearon' : 'Cafés')}${stat(esc(String(c.converted)) + (c.uses ? '<small> · ' + codPct(c.converted, c.uses) + '</small>' : ''), 'Suscriptos')}</div>
@@ -6189,7 +6190,7 @@ function liveCodigos() {
   const hrows = H.map((c) => {
     const abierto = COD.open === c.code;
     return `<tr><td><b style="letter-spacing:.5px">${esc(c.code)}</b>${c.label ? `<div class="hint">${esc(c.label)}</div>` : ''}${c.notes ? `<div class="hint">${esc(c.notes)}</div>` : ''}</td>
-      <td>${esc(COD_CANAL[c.channel] || c.channel)}</td><td>${esc(String(c.days))} días</td>
+      <td>${esc(COD_CANAL[c.channel] || c.channel)}<div class="hint">${c.audience === 'all' ? 'Para todos' : 'Solo nuevos'}</div></td><td>${esc(String(c.days))} días</td>
       <td>${codFecha(c.created_at)}</td><td>${codFecha(c.deleted_at)}${c.deleted_by ? `<div class="hint">${esc(c.deleted_by)}</div>` : ''}</td>
       <td>${esc(String(c.uses))}</td><td>${esc(String(c.coffees))}${c.uses ? `<div class="hint">${esc(String(c.used_coffee))} de ${esc(String(c.uses))} canjearon</div>` : ''}</td>
       <td>${esc(String(c.converted))}<div class="hint">${codPct(c.converted, c.uses)}</div></td>
@@ -6236,7 +6237,7 @@ liveBind = function () {
     const exp = ($('#cd_exp').value || '') || null;
     { const ya = !e.code && COD.data && (COD.data.codes || []).find((c) => c.code === code); if (ya) return toast(ya.deleted_at ? 'El código ' + code + ' ya existió y se dio de baja. Elegí otro nombre.' : 'Ya existe un código ' + code + '. Usá "Editar".'); }
     b.disabled = true;
-    const x = await api._rpc('admin_save_trial_code', { p_code: code, p_channel: $('#cd_ch').value, p_label: ($('#cd_lb').value || '').trim() || null, p_days: days, p_max_uses: max, p_expires: exp, p_active: e.code ? e.active !== false : true, p_notes: ($('#cd_notes').value || '').trim() || null });
+    const x = await api._rpc('admin_save_trial_code', { p_code: code, p_channel: $('#cd_ch').value, p_label: ($('#cd_lb').value || '').trim() || null, p_days: days, p_max_uses: max, p_expires: exp, p_active: e.code ? e.active !== false : true, p_notes: ($('#cd_notes').value || '').trim() || null, p_audience: $('#cd_aud').value });
     b.disabled = false;
     if (!x.ok) return toast(/INVALID_CODE_FORMAT/.test(x.error || '') ? 'El código va con letras y números, sin espacios.' : /CODE_DELETED/.test(x.error || '') ? 'Ese código se dio de baja. Elegí otro nombre.' : x.error);
     COD.edit = null; COD.formOpen = false; toast(e.code ? 'Código guardado.' : 'Código ' + code + ' creado. Ya se puede usar en la app.'); codLoad(true);
