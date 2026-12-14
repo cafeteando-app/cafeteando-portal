@@ -1905,6 +1905,9 @@ button.apv-hp{border:0;font-family:'Red Hat Display',sans-serif;cursor:pointer}
 .rep-col i.at-m,.rep-legend i.at-m{background:linear-gradient(180deg,#E3B9A3,#CF9A80)}
 .rep-col i.at-c,.rep-legend i.at-c{background:linear-gradient(180deg,#E2B04A,#C08A1E)}
 .rep-col i.at-in{border-radius:0;min-height:0}
+/* Primera visita (99f) */
+.fv-row{display:flex;gap:16px;align-items:center;margin-top:8px}
+.fv-pct{font-size:28px;font-weight:700;color:var(--accent,#764733);line-height:1;min-width:72px}
 
 </style>
 </head>
@@ -6967,6 +6970,59 @@ repMembresias = function () {
   if (!b.includes(mark)) return b;
   return b.replace(mark, actChart() + mark).replace('Membresía paga que se renueva sola', 'Pagos y en prueba de Mercado Pago');
 };
+
+</script>
+<script>
+/* ===== "¿Ya habías venido a {local}?" (pregunta de la app en el primer canje de cada socio en cada local) =====
+   Admin → Reportes → "Primera visita": total y por local, en cantidad y %. RPC admin_report_first_visit(p_days).
+   Local → Estadísticas: solo % y solo con 10 respuestas o más (sin contar "Saltó"). RPC my_first_visit_stats(p_request).
+   Nunca se muestra quién respondió. */
+api.adminReportFirstVisit = (days) => api._rpc('admin_report_first_visit', { p_days: days });
+REP_RPC.primera = 'adminReportFirstVisit';
+(function () { const i = REP_MENU.findIndex((m) => m[0] === 'bienvenida'); REP_MENU.splice(i + 1, 0, ['primera', 'Primera visita', 'Cuántos socios conocieron cada local gracias a Cafeteando (pregunta de la app en el primer canje).', true]); })();
+
+function repPrimera() {
+  const st = repState(); if (st.html) return st.html;
+  const R = st.R, T = R.total || {}, C = R.cafes || [];
+  const ans = (x) => (x.first || 0) + (x.returning || 0);
+  const tot = ans(T), all = tot + (T.skipped || 0);
+  const pctF = (x) => (ans(x) ? repPct(x.first, ans(x)) + '%' : '—');
+  const ctl = st.controls.replace(/<label class="rep-chk">[\s\S]*?<\/label>/, '');
+  if (!all) return ctl + `<div class="card">${repOk('Todavía no hay respuestas', 'La pregunta "¿Ya habías venido?" aparece en la app la primera vez que un socio canjea en cada local (desde la versión nueva). Cuando empiecen a responder, acá vas a ver los resultados.')}</div>`;
+  return ctl + `<div class="grid g3 rep-grid">
+    ${repCard('Lo conocieron por Cafeteando', pctF(T), `${repNum(T.first)} de ${repNum(tot)} que respondieron`)}
+    ${repCard('Ya lo conocían', tot ? repPct(T.returning, tot) + '%' : '—', `${repNum(T.returning)} respuesta${T.returning === 1 ? '' : 's'}`)}
+    ${repCard('Saltaron la pregunta', all ? repPct(T.skipped, all) + '%' : '—', `${repNum(T.skipped)} de ${repNum(all)} primeras visitas`)}
+  </div>
+  <div class="card"><h2>Por local <span class="rep-count">${C.length}</span></h2><p class="hint">El % se calcula sobre quienes respondieron (sin contar a los que saltaron). Los locales ven solo su %, y recién con 10 respuestas o más.</p>
+    ${repTable(['Local', 'Lo conocieron por Cafeteando', 'Ya lo conocían', 'Saltaron', '% nuevos'], C.map((x) => `<tr><td><b>${esc(x.name)}</b><div class="hint">${esc(x.barrio || '—')}</div></td><td><b>${repNum(x.first)}</b></td><td>${repNum(x.returning)}</td><td>${repNum(x.skipped)}</td><td><b>${pctF(x)}</b>${ans(x) < 10 ? '<div class="hint">El local todavía no lo ve</div>' : ''}</td></tr>`))}</div>
+  <p class="hint rep-note"><b>Cómo se calcula:</b> la app pregunta "¿Ya habías venido a este local antes?" al tocar "A disfrutar" en el primer canje de cada socio en cada local, una sola vez. "Saltó" es quien tocó Saltar.</p>`;
+}
+const _fvLiveRep = liveReportes;
+liveReportes = function () { const h = _fvLiveRep(); return repView === 'primera' ? h + repPrimera() : h; };
+
+/* ---- Local: % en Estadísticas ---- */
+let FV = { rid: null, loaded: false, d: null };
+function fvCard() {
+  if (!api.live) return '';
+  const rid = (window.__histRaw || {}).rid;
+  if (!rid) return '';
+  if (FV.rid !== rid) {
+    FV = { rid, loaded: false, d: null };
+    api._rpc('my_first_visit_stats', { p_request: rid }).then((r) => {
+      if (FV.rid !== rid || !r || !r.ok) return;
+      FV.d = r.data; FV.loaded = true;
+      if (mview === 'stats') render();
+    });
+  }
+  if (!FV.loaded || !FV.d) return '';
+  const D = FV.d;
+  return `<div class="card fv-card"><h2>¿Te conocieron por Cafeteando?</h2>${D.enough
+    ? `<div class="fv-row"><div class="fv-pct">${D.pct_first}%</div><div><b>de los socios que vinieron por primera vez te conocieron gracias a Cafeteando.</b><p class="hint" style="margin-top:4px">El ${D.pct_returning}% ya conocía tu local. Se lo preguntamos en la app la primera vez que canjean en tu cafetería.</p></div></div>`
+    : `<p class="muted" style="margin-top:6px">Cuando ${D.min || 10} socios respondan en la app si ya conocían tu local, acá vas a ver qué porcentaje te conoció gracias a Cafeteando.</p>`}</div>`;
+}
+const _fvStats = mStats;
+mStats = function () { return _fvStats() + fvCard(); };
 
 </script>
 </body>
