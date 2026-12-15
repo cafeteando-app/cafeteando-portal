@@ -1908,6 +1908,26 @@ button.apv-hp{border:0;font-family:'Red Hat Display',sans-serif;cursor:pointer}
 /* Primera visita (99f) */
 .fv-row{display:flex;gap:16px;align-items:center;margin-top:8px}
 .fv-pct{font-size:28px;font-weight:700;color:var(--accent,#764733);line-height:1;min-width:72px}
+/* Acciones de marketing: marcas en gráficos */
+.rep-col.mk{background:color-mix(in srgb,var(--terracota) 8%,transparent);border-radius:4px}
+.rep-col.mk-s{box-shadow:inset 1.5px 0 0 color-mix(in srgb,var(--terracota) 70%,transparent)}
+.rep-col .mk-flag{position:absolute;top:-19px;left:50%;transform:translateX(-50%);min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--terracota);color:#fff;font-size:10px;line-height:16px;text-align:center;font-weight:700;z-index:2;cursor:help}
+.mk-leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:12px;color:var(--muted);align-items:center}
+.mk-leg .mk-lt{font-weight:600;color:var(--text,inherit)}
+.mk-leg span{display:inline-flex;align-items:center;gap:6px}
+.mk-n{display:inline-block;min-width:16px;height:16px;border-radius:8px;background:var(--terracota);color:#fff;font-size:10px;line-height:16px;text-align:center}
+.gr-svg .mk-line{stroke:var(--terracota);stroke-width:1.2;stroke-dasharray:3 3;opacity:.8}
+.gr-svg .mk-band{fill:var(--terracota);opacity:.07}
+.gr-svg .mk-dot{fill:var(--terracota)}
+.gr-svg .mk-tx{fill:#fff;font-size:9.5px;font-weight:700;pointer-events:none}
+.gr-svg .mk-g{cursor:help}
+.mk-it{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px 20px;align-items:center;padding:14px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.mk-it:first-child{border-top:0;padding-top:4px}
+.mk-no{font-size:12.5px;margin-top:4px}
+.mk-ac{display:flex;gap:8px}
+@media(max-width:700px){.mk-it{grid-template-columns:1fr}}
+.card.mk-card .mk-leg{margin-top:0}
+.rep-bars:has(.mk-flag){margin-top:18px}
 
 </style>
 </head>
@@ -7023,6 +7043,200 @@ function fvCard() {
 }
 const _fvStats = mStats;
 mStats = function () { return _fvStats() + fvCard(); };
+
+</script>
+<script>
+/* ===== Admin: acciones de marketing =====
+   Se cargan a mano (sorteo, mail, alianza, posteo…) y se marcan en los gráficos de Reportes,
+   para ver si un salto coincide con alguna acción o fue crecimiento orgánico.
+   Funciones de Supabase: admin_marketing_actions, admin_save_marketing_action,
+   admin_delete_marketing_action (ver supabase_sql/20261215_acciones_marketing.sql). */
+const MKT_CANAL = { instagram: 'Instagram', mail: 'Mail', alianza: 'Alianza', sorteo: 'Sorteo', codigo: 'Código', prensa: 'Prensa', evento: 'Evento', otro: 'Otro' };
+let MKT = { data: null, at: 0, loading: false, error: '', edit: null, formOpen: false };
+
+function mktLoad(force) {
+  if (!api.live || MKT.loading) return;
+  if (!force && MKT.data && Date.now() - MKT.at < 120000) return;
+  MKT.loading = true;
+  api._rpc('admin_marketing_actions').then((r) => {
+    MKT.loading = false; MKT.at = Date.now();
+    const first = !MKT.data;
+    if (r.ok) { MKT.data = Array.isArray(r.data) ? r.data : []; MKT.error = ''; } else { MKT.data = MKT.data || []; MKT.error = r.error || 'No pudimos cargar las acciones.'; }
+    if (view === 'admin' && (aview === 'acciones' || (first && MKT.data.length && (aview === 'reportes' || aview === 'resumen')))) render();
+  });
+}
+const mktF = (s) => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-'); return d + '/' + m + '/' + y; };
+const mktFc = (s) => { const [, m, d] = String(s).slice(0, 10).split('-'); return d + '/' + m; };
+const mktEnd = (a) => String(a.ends_on || a.starts_on).slice(0, 10);
+const mktIso = (x) => { const p = (n) => String(n).padStart(2, '0'); return x.getFullYear() + '-' + p(x.getMonth() + 1) + '-' + p(x.getDate()); };
+/* acciones que se cruzan con [from, to] (fechas ISO), numeradas por fecha de inicio */
+function mktIn(from, to) {
+  const L = (MKT.data || []).filter((a) => String(a.starts_on) <= to && mktEnd(a) >= from);
+  return L.slice().sort((a, b) => (String(a.starts_on) < String(b.starts_on) ? -1 : String(a.starts_on) > String(b.starts_on) ? 1 : 0));
+}
+function mktTxt(a) { return `${mktFc(a.starts_on)}${a.ends_on && a.ends_on !== a.starts_on ? ' al ' + mktFc(a.ends_on) : ''} · ${a.name} (${MKT_CANAL[a.channel] || a.channel}${a.code ? ' · ' + a.code : ''})`; }
+function mktLegend(L) {
+  if (!L.length) return '';
+  return `<div class="mk-leg"><span class="mk-lt">Acciones de marketing:</span>${L.map((a, i) => `<span title="${esc(a.notes || '')}"><b class="mk-n">${i + 1}</b>${esc(mktTxt(a))}</span>`).join('')}</div>`;
+}
+
+/* ---------- Marcas en gráficos de columnas (HTML, un día por columna) ---------- */
+function mktCols(html, days) {
+  mktLoad(false);
+  if (!MKT.data || !MKT.data.length || !days.length) return { html, L: [] };
+  const D = days.map((d) => String(d).slice(0, 10));
+  const L = mktIn(D[0], D[D.length - 1]);
+  if (!L.length) return { html, L };
+  let i = 0;
+  const out = html.replace(/<div class="rep-col([^"]*)"([^>]*)>/g, (m, cls, rest) => {
+    const d = D[i++]; if (!d) return m;
+    const on = L.map((a, k) => [a, k + 1]).filter(([a]) => String(a.starts_on) <= d && mktEnd(a) >= d);
+    if (!on.length) return m;
+    const starts = on.filter(([a]) => String(a.starts_on).slice(0, 10) === d || (d === D[0]));
+    const flag = starts.length ? `<b class="mk-flag" title="${esc(starts.map(([a, n]) => n + '. ' + mktTxt(a)).join('\n'))}">${starts.map(([, n]) => n).join('·')}</b>` : '';
+    return `<div class="rep-col${cls} mk${starts.length ? ' mk-s' : ''}"${rest}>${flag}`;
+  });
+  return { html: out, L };
+}
+const _mkRepBars = repBars;
+repBars = function (series, det) {
+  const h = _mkRepBars(series, det);
+  const r = mktCols(h, (series || []).map((x) => x.d));
+  return r.html + mktLegend(r.L);
+};
+if (typeof actChart === 'function') {
+  const _mkActChart = actChart;
+  actChart = function () {
+    const h = _mkActChart();
+    const S = (ACTT.data && ACTT.data.series) || [];
+    const r = mktCols(h, S.map((x) => x.day));
+    if (!r.L.length) return r.html;
+    const k = r.html.lastIndexOf('</div>');
+    return r.html.slice(0, k) + mktLegend(r.L) + r.html.slice(k);
+  };
+}
+
+/* ---------- Marcas en los gráficos SVG de Crecimiento (día / semana / mes) ---------- */
+function mktSvg(html, S, kind) {
+  mktLoad(false);
+  if (!MKT.data || !MKT.data.length || !S || !S.length) return html;
+  const W = 680, Lm = 40, R = 18, n = S.length;
+  const st = S.map((x) => String(x.start).slice(0, 10));
+  const nx = (i) => { if (i + 1 < n) return st[i + 1]; const d = new Date(st[i] + 'T12:00:00'); if (grGrain === 'month') d.setMonth(d.getMonth() + 1); else d.setDate(d.getDate() + (grGrain === 'week' ? 7 : 1)); return mktIso(d); };
+  const last = nx(n - 1);
+  const L = mktIn(st[0], last);
+  if (!L.length) return html;
+  const bucket = (d) => { if (d < st[0]) return 0; for (let i = 0; i < n; i++) if (d >= st[i] && d < nx(i)) return i; return n - 1; };
+  const X = kind === 'line' ? (i) => Lm + (n > 1 ? (i * (W - Lm - R)) / (n - 1) : (W - Lm - R) / 2) : (i) => Lm + ((W - Lm - R) / n) * i + (W - Lm - R) / n / 2;
+  const half = kind === 'line' ? (n > 1 ? (W - Lm - R) / (n - 1) / 2 : 10) : (W - Lm - R) / n / 2;
+  const used = {};
+  const marks = L.map((a, k) => {
+    const i0 = bucket(String(a.starts_on).slice(0, 10)), i1 = bucket(mktEnd(a));
+    const x0 = X(i0), x1 = X(i1);
+    const lane = (used[i0] = (used[i0] || 0) + 1) - 1;
+    const band = i1 > i0 ? `<rect class="mk-band" x="${(x0 - half * 0.6).toFixed(1)}" y="16" width="${(x1 - x0 + half * 1.2).toFixed(1)}" height="${kind === 'line' ? 184 : 156}" rx="3"/>` : '';
+    return `<g class="mk-g">${band}<line class="mk-line" x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="16" y2="${kind === 'line' ? 200 : 170}"/><circle class="mk-dot" cx="${(x0 + lane * 15).toFixed(1)}" cy="10" r="7"/><text class="mk-tx" x="${(x0 + lane * 15).toFixed(1)}" y="13.5" text-anchor="middle">${k + 1}</text><title>${esc((k + 1) + '. ' + mktTxt(a))}</title></g>`;
+  }).join('');
+  const j = html.indexOf('</svg>');
+  return j < 0 ? html : html.slice(0, j) + marks + html.slice(j);
+}
+const _mkGrLine = grLine;
+grLine = function (S, key, color, unit) { return mktSvg(_mkGrLine(S, key, color, unit), S, 'line'); };
+const _mkGrBars = grBars;
+grBars = function (S) { return mktSvg(_mkGrBars(S), S, 'bars'); };
+/* lista de acciones del período, una sola vez, arriba del detalle */
+const _mkRepCrec = repCrecimiento;
+repCrecimiento = function () {
+  const h = _mkRepCrec();
+  const c = REP.cache[repKey()], S = (c && c.data && c.data.series) || [];
+  if (!MKT.data || !S.length) return h;
+  const st = String(S[0].start).slice(0, 10), en = String(S[S.length - 1].start).slice(0, 10);
+  const d = new Date(en + 'T12:00:00'); if (grGrain === 'month') d.setMonth(d.getMonth() + 1); else d.setDate(d.getDate() + (grGrain === 'week' ? 7 : 1));
+  const leg = mktLegend(mktIn(st, mktIso(d)));
+  const mark = '<div class="card"><h2>Detalle por';
+  return leg && h.includes(mark) ? h.replace(mark, `<div class="card mk-card">${leg}</div>` + mark) : h;
+};
+
+/* ---------- Sección del admin ---------- */
+function mktForm() {
+  const e = MKT.edit || {}, nuevo = !e.id;
+  const opt = (v, l) => `<option value="${v}" ${(e.channel || 'instagram') === v ? 'selected' : ''}>${l}</option>`;
+  return `<div class="card cod-form" id="mktform"><h2>${nuevo ? 'Cargar acción' : 'Editar acción'}</h2>
+  <p class="muted">Lo que hicieron para atraer gente: un posteo, un sorteo, un mail, una alianza. Después aparece marcado en los gráficos de Reportes.</p>
+  <div class="cod-fg">
+    <div class="field cod-full"><label for="mk_nm">Nombre</label><input id="mk_nm" maxlength="80" placeholder="Ej: Sorteo Code Coffee" value="${esc(e.name || '')}"></div>
+    <div class="field"><label for="mk_ch">Canal</label><select id="mk_ch">${Object.entries(MKT_CANAL).map(([k, l]) => opt(k, l)).join('')}</select></div>
+    <div class="field"><label for="mk_st">Desde</label><input id="mk_st" type="date" value="${esc(String(e.starts_on || mktIso(new Date())).slice(0, 10))}"></div>
+    <div class="field"><label for="mk_en">Hasta <span class="cod-opt">opcional</span></label><input id="mk_en" type="date" value="${e.ends_on ? esc(String(e.ends_on).slice(0, 10)) : ''}"></div>
+    <div class="field"><label for="mk_cd">Código asociado <span class="cod-opt">opcional</span></label><input id="mk_cd" maxlength="20" placeholder="Ej: PASITO30" value="${esc(e.code || '')}" style="text-transform:uppercase"></div>
+    <div class="field" style="grid-column:span 2"><label for="mk_no">Nota <span class="cod-opt">opcional</span></label><input id="mk_no" maxlength="300" placeholder="Ej: historia + posteo, 3 mails de Brevo" value="${esc(e.notes || '')}"></div>
+  </div>
+  <div class="cod-fb"><button class="btn" data-mktsave>${nuevo ? 'Guardar acción' : 'Guardar cambios'}</button><button class="btn sec" data-mktcancel>Cancelar</button><span class="hint">Si dura un solo día, dejá "Hasta" vacío.</span></div></div>`;
+}
+function liveAcciones() {
+  mktLoad(false);
+  const head = `<div class="top"><div><h1>Acciones de marketing</h1><p class="muted">Lo que hacemos para crecer, con fecha. Se marca en los gráficos de Reportes para distinguirlo del crecimiento orgánico.</p></div><button class="btn" data-mktnew>+ Cargar acción</button></div>`;
+  const form = MKT.formOpen || MKT.edit ? mktForm() : '';
+  if (!MKT.data) return head + form + `<div class="card"><p class="muted">${MKT.error ? esc(MKT.error) : 'Cargando…'}</p></div>`;
+  const hoy = mktIso(new Date());
+  const L = MKT.data;
+  const est = (a) => (String(a.starts_on) > hoy ? ['Programada', 'b-pendiente'] : mktEnd(a) >= hoy ? ['En curso', 'b-aprobado'] : ['Terminada', 'b-borrador']);
+  const rows = L.map((a) => {
+    const s = est(a);
+    const dur = a.ends_on && a.ends_on !== a.starts_on ? `${mktF(a.starts_on)} al ${mktF(a.ends_on)}` : mktF(a.starts_on);
+    return `<div class="mk-it"><div><b>${esc(a.name)}</b><div class="hint">${esc([MKT_CANAL[a.channel] || a.channel, dur, a.code ? 'Código ' + a.code : ''].filter(Boolean).join(' · '))}</div>${a.notes ? `<div class="muted mk-no">${esc(a.notes)}</div>` : ''}</div><span class="badge ${s[1]}">${s[0]}</span><div class="mk-ac"><button class="btn sec sm" data-mktedit="${esc(a.id)}">Editar</button><button class="btn cod-del sm" data-mktdel="${esc(a.id)}">Dar de baja</button></div></div>`;
+  }).join('');
+  return head + form + `<div class="card">${L.length ? rows : '<div class="empty" style="padding:26px 10px"><b>Todavía no hay acciones cargadas</b><p class="muted">Cargá la primera con "+ Cargar acción". Podés cargar también acciones pasadas.</p></div>'}</div>
+  <p class="hint">Dónde se ven: Reportes → Red, Membresías y Crecimiento (número en el gráfico y lista abajo). Dar de baja la saca de los gráficos.</p>`;
+}
+
+const _adminVMkt = adminV;
+adminV = function () {
+  if (!api.live) return _adminVMkt();
+  const want = aview === 'acciones';
+  if (want) aview = 'bajas';
+  let h = _adminVMkt();
+  if (want) {
+    aview = 'acciones';
+    h = h.replace(' class="on" data-a="bajas" aria-current="page"', ' class="" data-a="bajas" ');
+    const base = liveBajas();
+    const i = h.indexOf(base);
+    if (i >= 0) h = h.slice(0, i) + liveAcciones() + h.slice(i + base.length);
+  }
+  const link = `<a href="#" class="${want ? 'on' : ''}" data-a="acciones" ${want ? 'aria-current="page"' : ''}>Marketing</a>`;
+  return h.replace(/(<a [^>]*data-a="reportes"[^>]*>Reportes<\/a>)/, '$1' + link);
+};
+
+const _liveBindMkt = liveBind;
+liveBind = function () {
+  _liveBindMkt();
+  if (aview !== 'acciones') return;
+  const $a = (s, f) => document.querySelectorAll(s).forEach(f);
+  const go = () => { const f = document.getElementById('mktform'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'start' }); const i = document.getElementById('mk_nm'); if (i) i.focus({ preventScroll: true }); } };
+  $a('[data-mktnew]', (b) => (b.onclick = () => { MKT.edit = null; MKT.formOpen = true; render(); go(); }));
+  $a('[data-mktcancel]', (b) => (b.onclick = () => { MKT.edit = null; MKT.formOpen = false; render(); }));
+  $a('[data-mktedit]', (b) => (b.onclick = () => { MKT.edit = (MKT.data || []).find((a) => a.id === b.dataset.mktedit) || null; render(); go(); }));
+  $a('[data-mktsave]', (b) => (b.onclick = async () => {
+    const e = MKT.edit || {};
+    const name = ($('#mk_nm').value || '').trim(), st = $('#mk_st').value || '', en = $('#mk_en').value || '';
+    if (name.length < 2) return toast('Poné un nombre para la acción.');
+    if (!st) return toast('Poné la fecha de inicio.');
+    if (en && en < st) return toast('"Hasta" no puede ser antes de "Desde".');
+    b.disabled = true;
+    const x = await api._rpc('admin_save_marketing_action', { p_id: e.id || null, p_starts: st, p_ends: en && en !== st ? en : null, p_name: name, p_channel: $('#mk_ch').value, p_notes: ($('#mk_no').value || '').trim() || null, p_code: ($('#mk_cd').value || '').trim() || null });
+    b.disabled = false;
+    if (!x.ok) return toast(x.error);
+    MKT.edit = null; MKT.formOpen = false; toast(e.id ? 'Acción guardada.' : 'Acción cargada. Ya aparece en los gráficos.'); mktLoad(true);
+  }));
+  $a('[data-mktdel]', (b) => (b.onclick = () => {
+    const a = (MKT.data || []).find((x) => x.id === b.dataset.mktdel) || {};
+    confirmModal({ title: '¿Dar de baja "' + (a.name || '') + '"?', text: 'Deja de aparecer en la lista y en los gráficos de Reportes.', ok: 'Sí, dar de baja', danger: true,
+      onOk: async () => { const x = await api._rpc('admin_delete_marketing_action', { p_id: a.id }); if (!x.ok) return toast(x.error); if (MKT.edit && MKT.edit.id === a.id) MKT.edit = null; toast('Acción dada de baja.'); mktLoad(true); } });
+  }));
+};
+
+try { Object.assign(ACT_TXT, { marketing_action_saved: 'Cargó o editó una acción de marketing', marketing_action_deleted: 'Dio de baja una acción de marketing' }); } catch (e) { /* ok */ }
+try { NAV_OK.push('acciones'); } catch (e) { /* ok */ }
 
 </script>
 </body>
