@@ -1928,6 +1928,7 @@ button.apv-hp{border:0;font-family:'Red Hat Display',sans-serif;cursor:pointer}
 @media(max-width:700px){.mk-it{grid-template-columns:1fr}}
 .card.mk-card .mk-leg{margin-top:0}
 .rep-bars:has(.mk-flag){margin-top:18px}
+@media(max-width:1000px){.grid.g4.act-g4{grid-template-columns:1fr 1fr}}
 
 </style>
 </head>
@@ -6940,17 +6941,30 @@ function actLoad(force) {
     if (view === 'admin' && (aview === 'resumen' || aview === 'reportes')) render();
   }).catch(() => { ACTT.loading = false; ACTT.error = 'No se pudo cargar.'; });
 }
+/* cobros rechazados (pastDue): mismo dato que Reportes → Membresías */
+const ACTPD = { n: null, at: 0, loading: false };
+function actPdLoad() {
+  if (!api.live || ACTPD.loading || (ACTPD.n !== null && Date.now() - ACTPD.at < 60000)) return;
+  ACTPD.loading = true;
+  api._rpc('admin_report_memberships').then((r) => {
+    ACTPD.loading = false; ACTPD.at = Date.now();
+    if (r && r.ok && r.data && r.data.k) ACTPD.n = Number(r.data.k.past_due || 0);
+    if (view === 'admin' && aview === 'resumen') render();
+  }).catch(() => { ACTPD.loading = false; });
+}
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-actpd]'); if (!b) return; e.preventDefault(); repView = 'membresias'; aview = 'reportes'; render(); window.scrollTo(0, 0); });
 const actN = (n) => Number(n || 0).toLocaleString('es-AR');
 
 function actResumen() {
-  actLoad(false);
+  actLoad(false); actPdLoad();
   const N = (ACTT.data && ACTT.data.now) || null;
   const v = (k) => (N ? actN(N[k]) : '—');
   const tile = (l, val, h) => `<div class="card" style="margin:0"><div class="muted">${l}</div><div class="kpi">${val}</div><div class="hint">${h}</div></div>`;
-  return `<h3 style="margin:22px 0 10px">Socios hoy</h3><div class="grid g3 kg">
+  return `<h3 style="margin:22px 0 10px">Socios hoy</h3><div class="grid g4 kg act-g4">
     ${tile('Socios pagos', v('paid'), 'Membresía activa con al menos un cobro')}
     ${tile('En prueba de Mercado Pago', v('mp_trial'), 'Suscriptos, todavía sin primer cobro')}
-    ${tile('En prueba con código', v('code_trial'), 'Código vigente, sin suscripción')}</div>
+    ${tile('En prueba con código', v('code_trial'), 'Código vigente, sin suscripción')}
+    ${ACTPD.n ? `<div class="card kcard" role="button" tabindex="0" data-actpd aria-label="Pago rechazado: ${actN(ACTPD.n)}. Ver detalle" style="margin:0"><div class="muted">Pago rechazado</div><div class="kpi">${actN(ACTPD.n)}</div><div class="hint">Mercado Pago reintenta el cobro<span class="kgo"> Ver detalle →</span></div></div>` : tile('Pago rechazado', ACTPD.n === null ? '—' : '0', 'Ningún cobro rechazado')}</div>
     <p class="hint" style="margin-top:8px">${N ? `Además: ${actN(N.cancelled_access)} cancelaron y siguen con días vigentes · ${actN(N.lifetime)} vitalicios. ` : ''}La evolución día a día está en Reportes → Membresías.</p>`;
 }
 
