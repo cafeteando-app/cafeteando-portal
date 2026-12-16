@@ -1929,6 +1929,7 @@ button.apv-hp{border:0;font-family:'Red Hat Display',sans-serif;cursor:pointer}
 .card.mk-card .mk-leg{margin-top:0}
 .rep-bars:has(.mk-flag){margin-top:18px}
 @media(max-width:1000px){.grid.g4.act-g4{grid-template-columns:1fr 1fr}}
+select.pol-fixed:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fill-color:currentColor}
 
 </style>
 </head>
@@ -3730,7 +3731,7 @@ adminEquipo = function () {
   <select id="nadmr" aria-label="Rol"><option value="reviewer">Revisor</option><option value="admin">Administrador</option></select><button class="btn" data-addadm>Agregar</button></div>
   <p class="hint" style="margin-top:8px">La persona tiene que crear su cuenta en el portal con ese mismo email y verificarlo.</p></div>
   <div class="card"><h2>Qué cambios necesitan revisión</h2><p class="muted" style="margin:4px 0 12px">Cuando un local ya aprobado cambia estos datos: "Directo" se publica al instante; "Revisión" espera tu aprobación. Café del canje, take away y menú del local se publican siempre directo.</p>
-  <table><tr><th>Dato</th><th>Cómo se publica</th></tr>${P.map((f) => `<tr><td>${esc(f.label)}</td><td><select data-pol="${esc(f.field)}" aria-label="${esc(f.label)}"><option value="review" ${f.mode === 'review' ? 'selected' : ''}>Revisión</option><option value="direct" ${f.mode === 'direct' ? 'selected' : ''}>Directo</option></select></td></tr>`).join('')}${['Café del canje', 'Take away', 'Menú del local (link)'].map((l) => `<tr><td>${l}</td><td><span class="badge b-aprobado">Directo</span> <span class="hint">siempre</span></td></tr>`).join('')}</table></div>
+  <table><tr><th>Dato</th><th>Cómo se publica</th></tr>${P.map((f) => `<tr><td>${esc(f.label)}</td><td><select data-pol="${esc(f.field)}" aria-label="${esc(f.label)}"><option value="review" ${f.mode === 'review' ? 'selected' : ''}>Revisión</option><option value="direct" ${f.mode === 'direct' ? 'selected' : ''}>Directo</option></select></td></tr>`).join('')}${['Café del canje', 'Take away', 'Menú del local (link)'].map((l) => `<tr><td>${l}</td><td><select disabled class="pol-fixed" aria-label="${l}: siempre directo" title="Siempre se publica directo"><option selected>Directo</option></select></td></tr>`).join('')}</table></div>
   <div class="card"><h2>Registro de actividad</h2><table><tr><th>Fecha</th><th>Quién</th><th>Café</th><th>Qué hizo</th></tr>${A.length ? A.map((a) => `<tr><td>${fmtDT(a.at)}</td><td><b>${esc(adminName(a.actor_email, a.detail))}</b></td><td>${a.cafe ? esc(a.cafe) : '<span class="muted">—</span>'}</td><td>${esc(ACT_TXT[a.action] || a.action)}${a.detail && a.detail.email ? ': ' + esc(a.detail.email) : ''}</td></tr>`).join('') : '<tr><td colspan="4" class="muted">Todavía no hay actividad.</td></tr>'}</table></div>` + adminPwCard();
 };
 
