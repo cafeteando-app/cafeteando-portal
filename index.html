@@ -6142,7 +6142,11 @@ function repExtrapolacion() {
     <div class="card" style="margin:0"><h2>Usuarios registrados</h2><p class="hint">Real hasta hoy y proyección.</p>${exChart(realShow, projShow, 'registered', 'var(--terracota)', 'usuarios')}${leg}</div>
     <div class="card" style="margin:0"><h2>Socios con membresía activa</h2><p class="hint">Real hasta hoy y proyección.</p>${exChart(realShow, projShow, 'active', 'var(--ok)', 'socios')}${leg}</div>
   </div>
-  <div class="card"><h2>Con acceso: socios + prueba con código</h2><p class="hint">Hoy: <b>${repNum(nowP.access)}</b> · proyectado al ${esc(exLbl(horizon))}: <b>${val('access')}</b>. Suma a quienes entran con la prueba gratis de la app (código), que no pasan por Mercado Pago.</p>${exChart(realShow, projShow, 'access', 'var(--terracota-oscuro)', 'con acceso')}${leg}</div>
+  <div class="grid g2 rep-two">
+    <div class="card" style="margin:0"><h2>Con acceso: socios + prueba con código</h2><p class="hint">Real hasta hoy y proyección.</p>${exChart(realShow, projShow, 'access', 'var(--terracota-oscuro)', 'con acceso')}${leg}</div>
+    <div class="card" style="margin:0"><h2>Por qué sumarlos</h2><p class="hint" style="margin-top:6px">Muchos nuevos entran con la prueba gratis de la app (código, por ejemplo PASITO30) y no pasan por Mercado Pago, así que no cuentan como socios aunque usen Cafeteando.</p>
+      <table style="margin-top:10px"><tr><td>Socios con membresía</td><td style="text-align:right"><b>${repNum(nowP.active)}</b></td></tr><tr><td>En prueba con código</td><td style="text-align:right"><b>${repNum(nowP.access - nowP.active)}</b></td></tr><tr><td><b>Con acceso hoy</b></td><td style="text-align:right"><b>${repNum(nowP.access)}</b></td></tr><tr><td>Proyectado al ${esc(exLbl(horizon))}</td><td style="text-align:right"><b>${val('access')}</b></td></tr></table></div>
+  </div>
   <div class="card"><h2>Proyección mes a mes</h2>${repTable(['Fecha', 'Usuarios registrados', 'Socios activos', 'Socios + prueba con código'], rows)}</div>
   <p class="hint rep-note"><b>Cómo se calcula:</b> se mira cuánto crecieron los registrados y los socios activos en el período base y se supone que ese ritmo sigue igual. El método elegido se explica arriba, debajo de los filtros. No es un pronóstico: sirve para comparar ritmos ("si seguimos como en noviembre…"). Con pocas semanas de historia, o con períodos que incluyen un lanzamiento o una campaña, el resultado puede quedar muy alto. Los socios incluyen a quienes están en el mes gratis: hasta que pase el primer cobro (16/12/2026), la proyección de socios puede quedar inflada. El día de hoy no se usa como base porque todavía está en curso. Usa los mismos datos que Crecimiento (hasta 180 días hacia atrás). Actualizado ${fmtDT(c.at)}.</p>`;
 }
@@ -7103,14 +7107,15 @@ function mktLoad(force) {
 }
 const mktF = (s) => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-'); return d + '/' + m + '/' + y; };
 const mktFc = (s) => { const [, m, d] = String(s).slice(0, 10).split('-'); return d + '/' + m; };
-const mktEnd = (a) => String(a.ends_on || a.starts_on).slice(0, 10);
+// Sin "Hasta" = sigue vigente (cuenta hasta hoy). Para un solo día, Hasta = Desde.
+const mktEnd = (a) => (a.ends_on ? String(a.ends_on).slice(0, 10) : mktIso(new Date()));
 const mktIso = (x) => { const p = (n) => String(n).padStart(2, '0'); return x.getFullYear() + '-' + p(x.getMonth() + 1) + '-' + p(x.getDate()); };
 /* acciones que se cruzan con [from, to] (fechas ISO), numeradas por fecha de inicio */
 function mktIn(from, to) {
   const L = (MKT.data || []).filter((a) => String(a.starts_on) <= to && mktEnd(a) >= from);
   return L.slice().sort((a, b) => (String(a.starts_on) < String(b.starts_on) ? -1 : String(a.starts_on) > String(b.starts_on) ? 1 : 0));
 }
-function mktTxt(a) { return `${mktFc(a.starts_on)}${a.ends_on && a.ends_on !== a.starts_on ? ' al ' + mktFc(a.ends_on) : ''} · ${a.name} (${MKT_CANAL[a.channel] || a.channel}${a.code ? ' · ' + a.code : ''})`; }
+function mktTxt(a) { return `${mktFc(a.starts_on)}${!a.ends_on ? ' (sigue vigente)' : a.ends_on !== a.starts_on ? ' al ' + mktFc(a.ends_on) : ''} · ${a.name} (${MKT_CANAL[a.channel] || a.channel}${a.code ? ' · ' + a.code : ''})`; }
 function mktLegend(L) {
   if (!L.length) return '';
   return `<div class="mk-leg"><span class="mk-lt">Acciones de marketing:</span>${L.map((a, i) => `<span title="${esc(a.notes || '')}"><b class="mk-n">${i + 1}</b>${esc(mktTxt(a))}</span>`).join('')}</div>`;
@@ -7203,11 +7208,11 @@ function mktForm() {
     <div class="field cod-full"><label for="mk_nm">Nombre</label><input id="mk_nm" maxlength="80" placeholder="Ej: Sorteo Code Coffee" value="${esc(e.name || '')}"></div>
     <div class="field"><label for="mk_ch">Canal</label><select id="mk_ch">${Object.entries(MKT_CANAL).map(([k, l]) => opt(k, l)).join('')}</select></div>
     <div class="field"><label for="mk_st">Desde</label><input id="mk_st" type="date" value="${esc(String(e.starts_on || mktIso(new Date())).slice(0, 10))}"></div>
-    <div class="field"><label for="mk_en">Hasta <span class="cod-opt">opcional</span></label><input id="mk_en" type="date" value="${e.ends_on ? esc(String(e.ends_on).slice(0, 10)) : ''}"></div>
+    <div class="field"><label for="mk_en">Hasta <span class="cod-opt">vacío = sigue vigente</span></label><input id="mk_en" type="date" value="${e.ends_on ? esc(String(e.ends_on).slice(0, 10)) : ''}"></div>
     <div class="field"><label for="mk_cd">Código asociado <span class="cod-opt">opcional</span></label><input id="mk_cd" maxlength="20" placeholder="Ej: PASITO30" value="${esc(e.code || '')}" style="text-transform:uppercase"></div>
     <div class="field" style="grid-column:span 2"><label for="mk_no">Nota <span class="cod-opt">opcional</span></label><input id="mk_no" maxlength="300" placeholder="Ej: historia + posteo, 3 mails de Brevo" value="${esc(e.notes || '')}"></div>
   </div>
-  <div class="cod-fb"><button class="btn" data-mktsave>${nuevo ? 'Guardar acción' : 'Guardar cambios'}</button><button class="btn sec" data-mktcancel>Cancelar</button><span class="hint">Si dura un solo día, dejá "Hasta" vacío.</span></div></div>`;
+  <div class="cod-fb"><button class="btn" data-mktsave>${nuevo ? 'Guardar acción' : 'Guardar cambios'}</button><button class="btn sec" data-mktcancel>Cancelar</button><span class="hint">Si dura un solo día, poné la misma fecha en "Hasta". Si sigue vigente, dejalo vacío.</span></div></div>`;
 }
 function liveAcciones() {
   mktLoad(false);
@@ -7219,7 +7224,7 @@ function liveAcciones() {
   const est = (a) => (String(a.starts_on) > hoy ? ['Programada', 'b-pendiente'] : mktEnd(a) >= hoy ? ['En curso', 'b-aprobado'] : ['Terminada', 'b-borrador']);
   const rows = L.map((a) => {
     const s = est(a);
-    const dur = a.ends_on && a.ends_on !== a.starts_on ? `${mktF(a.starts_on)} al ${mktF(a.ends_on)}` : mktF(a.starts_on);
+    const dur = !a.ends_on ? `Desde ${mktF(a.starts_on)} · sigue vigente` : a.ends_on !== a.starts_on ? `${mktF(a.starts_on)} al ${mktF(a.ends_on)}` : mktF(a.starts_on);
     return `<div class="mk-it"><div><b>${esc(a.name)}</b><div class="hint">${esc([MKT_CANAL[a.channel] || a.channel, dur, a.code ? 'Código ' + a.code : ''].filter(Boolean).join(' · '))}</div>${a.notes ? `<div class="muted mk-no">${esc(a.notes)}</div>` : ''}</div><span class="badge ${s[1]}">${s[0]}</span><div class="mk-ac"><button class="btn sec sm" data-mktedit="${esc(a.id)}">Editar</button><button class="btn cod-del sm" data-mktdel="${esc(a.id)}">Dar de baja</button></div></div>`;
   }).join('');
   return head + form + `<div class="card">${L.length ? rows : '<div class="empty" style="padding:26px 10px"><b>Todavía no hay acciones cargadas</b><p class="muted">Cargá la primera con "+ Cargar acción". Podés cargar también acciones pasadas.</p></div>'}</div>
@@ -7259,7 +7264,7 @@ liveBind = function () {
     if (!st) return toast('Poné la fecha de inicio.');
     if (en && en < st) return toast('"Hasta" no puede ser antes de "Desde".');
     b.disabled = true;
-    const x = await api._rpc('admin_save_marketing_action', { p_id: e.id || null, p_starts: st, p_ends: en && en !== st ? en : null, p_name: name, p_channel: $('#mk_ch').value, p_notes: ($('#mk_no').value || '').trim() || null, p_code: ($('#mk_cd').value || '').trim() || null });
+    const x = await api._rpc('admin_save_marketing_action', { p_id: e.id || null, p_starts: st, p_ends: en || null, p_name: name, p_channel: $('#mk_ch').value, p_notes: ($('#mk_no').value || '').trim() || null, p_code: ($('#mk_cd').value || '').trim() || null });
     b.disabled = false;
     if (!x.ok) return toast(x.error);
     MKT.edit = null; MKT.formOpen = false; toast(e.id ? 'Acción guardada.' : 'Acción cargada. Ya aparece en los gráficos.'); mktLoad(true);
