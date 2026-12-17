@@ -1931,6 +1931,11 @@ button.apv-hp{border:0;font-family:'Red Hat Display',sans-serif;cursor:pointer}
 @media(max-width:1000px){.grid.g4.act-g4{grid-template-columns:1fr 1fr}}
 select.pol-fixed:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fill-color:currentColor}
 
+.mk-chs{display:flex;flex-wrap:wrap;gap:8px}
+.mk-chk{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;font-size:13.5px;cursor:pointer;font-weight:500}
+.mk-chk input{margin:0;accent-color:var(--terracota,#B5654A)}
+.mk-chk:has(input:checked){border-color:var(--terracota,#B5654A);background:color-mix(in srgb,var(--terracota,#B5654A) 8%,transparent)}
+
 </style>
 </head>
 <body>
@@ -7115,7 +7120,10 @@ function mktIn(from, to) {
   const L = (MKT.data || []).filter((a) => String(a.starts_on) <= to && mktEnd(a) >= from);
   return L.slice().sort((a, b) => (String(a.starts_on) < String(b.starts_on) ? -1 : String(a.starts_on) > String(b.starts_on) ? 1 : 0));
 }
-function mktTxt(a) { return `${mktFc(a.starts_on)}${!a.ends_on ? ' (sigue vigente)' : a.ends_on !== a.starts_on ? ' al ' + mktFc(a.ends_on) : ''} · ${a.name} (${MKT_CANAL[a.channel] || a.channel}${a.code ? ' · ' + a.code : ''})`; }
+// Canal: uno o varios, guardados separados por coma ("mail,instagram").
+const mktChs = (c) => String(c || 'otro').split(',').map((x) => x.trim()).filter(Boolean);
+const mktCh = (c) => mktChs(c).map((k) => MKT_CANAL[k] || k).join(' + ');
+function mktTxt(a) { return `${mktFc(a.starts_on)}${!a.ends_on ? ' (sigue vigente)' : a.ends_on !== a.starts_on ? ' al ' + mktFc(a.ends_on) : ''} · ${a.name} (${mktCh(a.channel)}${a.code ? ' · ' + a.code : ''})`; }
 function mktLegend(L) {
   if (!L.length) return '';
   return `<div class="mk-leg"><span class="mk-lt">Acciones de marketing:</span>${L.map((a, i) => `<span title="${esc(a.notes || '')}"><b class="mk-n">${i + 1}</b>${esc(mktTxt(a))}</span>`).join('')}</div>`;
@@ -7201,15 +7209,16 @@ repCrecimiento = function () {
 /* ---------- Sección del admin ---------- */
 function mktForm() {
   const e = MKT.edit || {}, nuevo = !e.id;
-  const opt = (v, l) => `<option value="${v}" ${(e.channel || 'instagram') === v ? 'selected' : ''}>${l}</option>`;
+  const sel = mktChs(e.channel || 'instagram');
+  const opt = (v, l) => `<label class="mk-chk"><input type="checkbox" name="mk_ch" value="${v}" ${sel.includes(v) ? 'checked' : ''}> ${l}</label>`;
   return `<div class="card cod-form" id="mktform"><h2>${nuevo ? 'Cargar acción' : 'Editar acción'}</h2>
   <p class="muted">Lo que hicieron para atraer gente: un posteo, un sorteo, un mail, una alianza. Después aparece marcado en los gráficos de Reportes.</p>
   <div class="cod-fg">
     <div class="field cod-full"><label for="mk_nm">Nombre</label><input id="mk_nm" maxlength="80" placeholder="Ej: Sorteo Code Coffee" value="${esc(e.name || '')}"></div>
-    <div class="field"><label for="mk_ch">Canal</label><select id="mk_ch">${Object.entries(MKT_CANAL).map(([k, l]) => opt(k, l)).join('')}</select></div>
+    <div class="field cod-full"><label>Canal <span class="cod-opt">podés marcar varios</span></label><div class="mk-chs">${Object.entries(MKT_CANAL).map(([k, l]) => opt(k, l)).join('')}</div></div>
     <div class="field"><label for="mk_st">Desde</label><input id="mk_st" type="date" value="${esc(String(e.starts_on || mktIso(new Date())).slice(0, 10))}"></div>
     <div class="field"><label for="mk_en">Hasta <span class="cod-opt">vacío = sigue vigente</span></label><input id="mk_en" type="date" value="${e.ends_on ? esc(String(e.ends_on).slice(0, 10)) : ''}"></div>
-    <div class="field"><label for="mk_cd">Código asociado <span class="cod-opt">opcional</span></label><input id="mk_cd" maxlength="20" placeholder="Ej: PASITO30" value="${esc(e.code || '')}" style="text-transform:uppercase"></div>
+    <div class="field"><label for="mk_cd">Código asociado <span class="cod-opt">opcional</span></label><input id="mk_cd" maxlength="60" placeholder="Ej: PASITO30" value="${esc(e.code || '')}" style="text-transform:uppercase"></div>
     <div class="field" style="grid-column:span 2"><label for="mk_no">Nota <span class="cod-opt">opcional</span></label><input id="mk_no" maxlength="300" placeholder="Ej: historia + posteo, 3 mails de Brevo" value="${esc(e.notes || '')}"></div>
   </div>
   <div class="cod-fb"><button class="btn" data-mktsave>${nuevo ? 'Guardar acción' : 'Guardar cambios'}</button><button class="btn sec" data-mktcancel>Cancelar</button><span class="hint">Si dura un solo día, poné la misma fecha en "Hasta". Si sigue vigente, dejalo vacío.</span></div></div>`;
@@ -7225,7 +7234,7 @@ function liveAcciones() {
   const rows = L.map((a) => {
     const s = est(a);
     const dur = !a.ends_on ? `Desde ${mktF(a.starts_on)} · sigue vigente` : a.ends_on !== a.starts_on ? `${mktF(a.starts_on)} al ${mktF(a.ends_on)}` : mktF(a.starts_on);
-    return `<div class="mk-it"><div><b>${esc(a.name)}</b><div class="hint">${esc([MKT_CANAL[a.channel] || a.channel, dur, a.code ? 'Código ' + a.code : ''].filter(Boolean).join(' · '))}</div>${a.notes ? `<div class="muted mk-no">${esc(a.notes)}</div>` : ''}</div><span class="badge ${s[1]}">${s[0]}</span><div class="mk-ac"><button class="btn sec sm" data-mktedit="${esc(a.id)}">Editar</button><button class="btn cod-del sm" data-mktdel="${esc(a.id)}">Dar de baja</button></div></div>`;
+    return `<div class="mk-it"><div><b>${esc(a.name)}</b><div class="hint">${esc([mktCh(a.channel), dur, a.code ? 'Código ' + a.code : ''].filter(Boolean).join(' · '))}</div>${a.notes ? `<div class="muted mk-no">${esc(a.notes)}</div>` : ''}</div><span class="badge ${s[1]}">${s[0]}</span><div class="mk-ac"><button class="btn sec sm" data-mktedit="${esc(a.id)}">Editar</button><button class="btn cod-del sm" data-mktdel="${esc(a.id)}">Dar de baja</button></div></div>`;
   }).join('');
   return head + form + `<div class="card">${L.length ? rows : '<div class="empty" style="padding:26px 10px"><b>Todavía no hay acciones cargadas</b><p class="muted">Cargá la primera con "+ Cargar acción". Podés cargar también acciones pasadas.</p></div>'}</div>
   <p class="hint">Dónde se ven: Reportes → Red, Membresías y Crecimiento (número en el gráfico y lista abajo). Dar de baja la saca de los gráficos.</p>`;
@@ -7263,8 +7272,10 @@ liveBind = function () {
     if (name.length < 2) return toast('Poné un nombre para la acción.');
     if (!st) return toast('Poné la fecha de inicio.');
     if (en && en < st) return toast('"Hasta" no puede ser antes de "Desde".');
+    const chs = [...document.querySelectorAll('input[name=mk_ch]:checked')].map((x) => x.value).join(',');
+    if (!chs) return toast('Marcá al menos un canal.');
     b.disabled = true;
-    const x = await api._rpc('admin_save_marketing_action', { p_id: e.id || null, p_starts: st, p_ends: en || null, p_name: name, p_channel: $('#mk_ch').value, p_notes: ($('#mk_no').value || '').trim() || null, p_code: ($('#mk_cd').value || '').trim() || null });
+    const x = await api._rpc('admin_save_marketing_action', { p_id: e.id || null, p_starts: st, p_ends: en || null, p_name: name, p_channel: chs, p_notes: ($('#mk_no').value || '').trim() || null, p_code: ($('#mk_cd').value || '').trim() || null });
     b.disabled = false;
     if (!x.ok) return toast(x.error);
     MKT.edit = null; MKT.formOpen = false; toast(e.id ? 'Acción guardada.' : 'Acción cargada. Ya aparece en los gráficos.'); mktLoad(true);
