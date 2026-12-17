@@ -4868,17 +4868,22 @@ function repCrecimiento() {
   const totDel = S.reduce((a, x) => a + Number(x.deleted || 0), 0);
   const totNewReg = S.reduce((a, x) => a + x.new_registered, 0), totNewMem = S.reduce((a, x) => a + x.new_members, 0), totLost = S.reduce((a, x) => a + x.lost_members, 0);
   return controls + `<p class="hint rep-per">Desde ${grGrain === 'week' ? 'la semana del ' : grGrain === 'month' ? '' : 'el '}<b>${esc(grGrain === 'week' ? grLbl(f.start) : grLbl(f.start, true))}</b> hasta hoy.${grGrain === 'week' ? ' La última semana está en curso.' : grGrain === 'month' ? ' El último mes está en curso.' : ''}</p>
-  <div class="grid g3 rep-grid">
+  <div class="grid g4 rep-grid">
     ${repCard('Usuarios registrados', repNum(NOW.registered), grDelta(l.registered, regStart) + repDelTxt(totDel))}
     ${repCard('Socios con membresía activa', repNum(NOW.active), grDelta(l.active, actStart))}
+    ${repCard('En prueba con código', repNum(NOW.code_trial || 0), 'Prueba gratis de la app vigente, sin membresía')}
     ${repCard('Conversión a socio', conv.toLocaleString('es-AR') + '%', 'Registrados que hoy tienen la membresía activa')}
   </div>
   <div class="grid g2 rep-two">
     <div class="card" style="margin:0"><h2>Usuarios registrados</h2><p class="hint">Total acumulado al cierre de cada ${unitTxt}.</p>${grLine(S, 'registered', 'var(--terracota)', 'usuarios')}</div>
     <div class="card" style="margin:0"><h2>Socios con membresía activa</h2><p class="hint">Socios con membresía paga vigente al cierre de cada ${unitTxt}.</p>${grLine(S, 'active', 'var(--ok)', 'socios')}</div>
   </div>
-  <div class="card"><h2>Detalle por ${unitTxt}</h2>${repTable([grGrain === 'week' ? 'Semana del' : grGrain === 'month' ? 'Mes' : 'Día', 'Registrados', 'Nuevos registros', 'Cuentas borradas', 'Socios activos', 'Altas', 'Bajas', 'Conversión'],
-    S.slice().reverse().map((x) => `<tr><td><b>${esc(grLbl(x.start, grGrain === 'month'))}</b>${x === l && grGrain !== 'day' ? '<div class="hint">En curso</div>' : ''}</td><td>${repNum(x.registered)}</td><td>${x.new_registered ? '+' + repNum(x.new_registered) : '—'}</td><td>${x.deleted ? '−' + repNum(x.deleted) : '—'}</td><td><b>${repNum(x.active)}</b></td><td>${x.new_members ? '+' + repNum(x.new_members) : '—'}</td><td>${x.lost_members ? '−' + repNum(x.lost_members) : '—'}</td><td>${x.registered ? (Math.round((x.active / x.registered) * 1000) / 10).toLocaleString('es-AR') + '%' : '—'}</td></tr>`))}</div>
+  <div class="grid g2 rep-two">
+    <div class="card" style="margin:0"><h2>En prueba con código</h2><p class="hint">Personas con la prueba gratis de la app (código) vigente al cierre de cada ${unitTxt}, sin membresía.</p>${grLine(S, 'code_trial', '#C08A1E', 'en prueba')}</div>
+    <div class="card" style="margin:0"><h2>Con acceso: socios + prueba con código</h2><p class="hint">Suma de los dos al cierre de cada ${unitTxt}.</p>${grLine(S.map((x) => Object.assign({}, x, { access: Number(x.active || 0) + Number(x.code_trial || 0) })), 'access', 'var(--terracota-oscuro)', 'con acceso')}</div>
+  </div>
+  <div class="card"><h2>Detalle por ${unitTxt}</h2>${repTable([grGrain === 'week' ? 'Semana del' : grGrain === 'month' ? 'Mes' : 'Día', 'Registrados', 'Nuevos registros', 'Cuentas borradas', 'Socios activos', 'En prueba con código', 'Altas', 'Bajas', 'Conversión'],
+    S.slice().reverse().map((x) => `<tr><td><b>${esc(grLbl(x.start, grGrain === 'month'))}</b>${x === l && grGrain !== 'day' ? '<div class="hint">En curso</div>' : ''}</td><td>${repNum(x.registered)}</td><td>${x.new_registered ? '+' + repNum(x.new_registered) : '—'}</td><td>${x.deleted ? '−' + repNum(x.deleted) : '—'}</td><td><b>${repNum(x.active)}</b></td><td>${x.code_trial ? repNum(x.code_trial) : '—'}</td><td>${x.new_members ? '+' + repNum(x.new_members) : '—'}</td><td>${x.lost_members ? '−' + repNum(x.lost_members) : '—'}</td><td>${x.registered ? (Math.round((x.active / x.registered) * 1000) / 10).toLocaleString('es-AR') + '%' : '—'}</td></tr>`))}</div>
   <p class="hint rep-note"><b>Cómo se calcula:</b> "Registrados" cuenta los usuarios de la app (no incluye cuentas de comercios ni cuentas borradas). "Cuentas borradas" son las que el usuario eliminó desde la app en ese período: solo se cuentan, sin guardar quién era (registro desde el 21/11/2026). "Socios con membresía activa" son los que tienen la membresía paga que se renueva, sin contar vitalicios ni a quienes cancelaron y todavía tienen días; la historia se arma con los avisos de Mercado Pago y, desde ahora, con una foto diaria. Una "alta" es cuando alguien pasa a tener la membresía activa; una "baja", cuando cancela o le rechazan el cobro. Los días se cuentan en hora de Argentina. Actualizado ${fmtDT(c.at)}.</p>`;
 }
 
@@ -6076,7 +6081,7 @@ function repExtrapolacion() {
   if (REP.error[EX_KEY] && !c) return `<div class="card"><p class="muted">${esc(REP.error[EX_KEY])}</p></div>`;
   if (!c) return '<div class="card"><p class="muted">Cargando el reporte…</p></div>';
 
-  const R = c.data, S = (R.series || []).map((x) => ({ d: String(x.start).slice(0, 10), registered: +x.registered || 0, active: +x.active || 0 }));
+  const R = c.data, S = (R.series || []).map((x) => ({ d: String(x.start).slice(0, 10), registered: +x.registered || 0, active: +x.active || 0, access: (+x.active || 0) + (+x.code_trial || 0) }));
   if (S.length < 3) return repOk('Todavía hay pocos datos', 'Con algunos días más de registros vas a poder proyectar el crecimiento.');
   const today = String(R.today || S[S.length - 1].d).slice(0, 10);
   const firstUser = R.first_user ? String(R.first_user).slice(0, 10) : S[0].d;
@@ -6086,15 +6091,15 @@ function repExtrapolacion() {
   if (exFrom && exFrom < minD) exFrom = minD;
   if (!exFrom || exFrom >= exTo) exFrom = exAdd(exTo, -13) < minD ? minD : exAdd(exTo, -13);
   const days = exDiff(exFrom, exTo) + 1;
-  const at = (d) => { const p = S.find((x) => x.d === d); return p || (d < S[0].d ? { d, registered: 0, active: 0 } : S[S.length - 1]); };
+  const at = (d) => { const p = S.find((x) => x.d === d); return p || (d < S[0].d ? { d, registered: 0, active: 0, access: 0 } : S[S.length - 1]); };
   const nowP = at(today);
-  const rr = exRate(at, exFrom, exTo, 'registered'), ra = exRate(at, exFrom, exTo, 'active');
+  const rr = exRate(at, exFrom, exTo, 'registered'), ra = exRate(at, exFrom, exTo, 'active'), rx = exRate(at, exFrom, exTo, 'access');
   const horizon = exAddM(today, exMonths), H = exDiff(today, horizon);
 
   /* proyección día a día (para el gráfico) y puntos de cierre de cada mes (para la tabla) */
   const proj = [];
   for (let t = 1; t <= H; t++) {
-    proj.push({ d: exAdd(today, t), registered: exProj(nowP.registered, rr, t, 'lin'), registered_hi: exProj(nowP.registered, rr, t, 'pct'), active: exProj(nowP.active, ra, t, 'lin'), active_hi: exProj(nowP.active, ra, t, 'pct') });
+    proj.push({ d: exAdd(today, t), registered: exProj(nowP.registered, rr, t, 'lin'), registered_hi: exProj(nowP.registered, rr, t, 'pct'), active: exProj(nowP.active, ra, t, 'lin'), active_hi: exProj(nowP.active, ra, t, 'pct'), access: exProj(nowP.access, rx, t, 'lin'), access_hi: exProj(nowP.access, rx, t, 'pct') });
   }
   const realShow = S.filter((x) => x.d >= exAdd(exFrom, -Math.min(14, days)) && x.d <= today);
   const step = Math.max(1, Math.ceil(proj.length / 120));
@@ -6122,7 +6127,7 @@ function repExtrapolacion() {
   for (let m = 1; m <= exMonths; m++) {
     const d = exAddM(today, m), t = exDiff(today, d), p = proj[t - 1];
     const cell = (k) => exMode === 'lin' || Math.round(p[k]) === Math.round(p[k + '_hi']) ? repNum(Math.round(p[k])) : exMode === 'pct' ? repNum(Math.round(p[k + '_hi'])) : `${repNum(Math.round(p[k]))} – ${repNum(Math.round(p[k + '_hi']))}`;
-    rows.push(`<tr><td><b>${esc(exLbl(d))}</b><div class="hint">en ${m} ${m === 1 ? 'mes' : 'meses'}</div></td><td>${cell('registered')}</td><td><b>${cell('active')}</b></td></tr>`);
+    rows.push(`<tr><td><b>${esc(exLbl(d))}</b><div class="hint">en ${m} ${m === 1 ? 'mes' : 'meses'}</div></td><td>${cell('registered')}</td><td><b>${cell('active')}</b></td><td>${cell('access')}</td></tr>`);
   }
   const leg = exMode === 'both' ? `<div class="gr-leg"><span><i style="background:var(--muted)"></i>Real</span><span>- - - Ritmo constante</span><span>· · · Ritmo en aumento</span><span><i style="background:var(--terracota-claro);opacity:.5"></i>Entre los dos</span></div>` : `<div class="gr-leg"><span><i style="background:var(--muted)"></i>Real</span><span>- - - ${exMode === 'lin' ? 'Ritmo constante' : 'Ritmo en aumento'}</span></div>`;
 
@@ -6137,7 +6142,8 @@ function repExtrapolacion() {
     <div class="card" style="margin:0"><h2>Usuarios registrados</h2><p class="hint">Real hasta hoy y proyección.</p>${exChart(realShow, projShow, 'registered', 'var(--terracota)', 'usuarios')}${leg}</div>
     <div class="card" style="margin:0"><h2>Socios con membresía activa</h2><p class="hint">Real hasta hoy y proyección.</p>${exChart(realShow, projShow, 'active', 'var(--ok)', 'socios')}${leg}</div>
   </div>
-  <div class="card"><h2>Proyección mes a mes</h2>${repTable(['Fecha', 'Usuarios registrados', 'Socios activos'], rows)}</div>
+  <div class="card"><h2>Con acceso: socios + prueba con código</h2><p class="hint">Hoy: <b>${repNum(nowP.access)}</b> · proyectado al ${esc(exLbl(horizon))}: <b>${val('access')}</b>. Suma a quienes entran con la prueba gratis de la app (código), que no pasan por Mercado Pago.</p>${exChart(realShow, projShow, 'access', 'var(--terracota-oscuro)', 'con acceso')}${leg}</div>
+  <div class="card"><h2>Proyección mes a mes</h2>${repTable(['Fecha', 'Usuarios registrados', 'Socios activos', 'Socios + prueba con código'], rows)}</div>
   <p class="hint rep-note"><b>Cómo se calcula:</b> se mira cuánto crecieron los registrados y los socios activos en el período base y se supone que ese ritmo sigue igual. El método elegido se explica arriba, debajo de los filtros. No es un pronóstico: sirve para comparar ritmos ("si seguimos como en noviembre…"). Con pocas semanas de historia, o con períodos que incluyen un lanzamiento o una campaña, el resultado puede quedar muy alto. Los socios incluyen a quienes están en el mes gratis: hasta que pase el primer cobro (16/12/2026), la proyección de socios puede quedar inflada. El día de hoy no se usa como base porque todavía está en curso. Usa los mismos datos que Crecimiento (hasta 180 días hacia atrás). Actualizado ${fmtDT(c.at)}.</p>`;
 }
 
