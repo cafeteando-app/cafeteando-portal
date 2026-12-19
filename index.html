@@ -1936,6 +1936,9 @@ select.pol-fixed:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fi
 .mk-chk input{margin:0;accent-color:var(--terracota,#B5654A)}
 .mk-chk:has(input:checked){border-color:var(--terracota,#B5654A);background:color-mix(in srgb,var(--terracota,#B5654A) 8%,transparent)}
 
+.cod-tst{display:block;margin-top:6px;padding:0;border:0;background:none;color:var(--muted);font-size:12px;text-decoration:underline;cursor:pointer;text-align:left}
+.cod-tst:hover{color:var(--terracota)}
+
 </style>
 </head>
 <body>
@@ -6246,7 +6249,7 @@ function liveCodigos() {
   const T = D.totals || {}, ALL = D.codes || [], L = ALL.filter((c) => !c.deleted_at), H = ALL.filter((c) => c.deleted_at);
   const off = D.enabled === false ? '<div class="card" style="border-left:4px solid var(--warn)"><b>Los códigos están apagados.</b><p class="muted" style="margin-top:4px">La app no muestra "¿Tenés un código?". Se prende con app_config.trial_codes_enabled = true.</p></div>' : '';
   const kp = (l, v, h) => `<div class="cod-kpi"><span>${l}</span><b>${v}</b><small>${h}</small></div>`;
-  const k = `<div class="cod-kpis">${kp('Pruebas activadas', T.uses ?? 0, 'Con todos los códigos')}${kp('En prueba hoy', T.active_now ?? 0, 'Prueba vigente')}${kp('Cafés canjeados', T.coffees ?? 0, 'Durante la prueba')}${kp('Se suscribieron', T.converted ?? 0, 'Conversión: ' + codPct(T.converted || 0, T.uses || 0))}</div>`;
+  const k = `<div class="cod-kpis">${kp('Pruebas activadas', T.uses ?? 0, T.test_codes ? 'Sin los de prueba interna' : 'Con todos los códigos')}${kp('En prueba hoy', T.active_now ?? 0, 'Prueba vigente')}${kp('Cafés canjeados', T.coffees ?? 0, 'Durante la prueba')}${kp('Se suscribieron', T.converted ?? 0, 'Conversión: ' + codPct(T.converted || 0, T.uses || 0))}</div>`;
   const stat = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
   const rows = L.map((c) => {
     const st = COD_ESTADO[c.state] || [c.state, 'b-pendiente'];
@@ -6256,7 +6259,7 @@ function liveCodigos() {
     const dsc = pr ? 'Descuento: ' + money(c.promo_price) + ' × ' + (c.promo_months ? c.promo_months + (c.promo_months === 1 ? ' mes' : ' meses') : 'mientras dure') + (c.mp_trial_days != null ? ' · ' + c.mp_trial_days + ' días gratis de MP' : '') + (c.promo_ends_at ? ' · alianza hasta ' + codFecha(codUltimoDia(c.promo_ends_at)) : '') : null;
     const meta = [COD_CANAL[c.channel] || c.channel, c.audience === 'all' ? 'Para todos' : 'Solo nuevos', pr ? dsc : c.days + ' días gratis', ult ? 'vale hasta ' + codFecha(ult) : 'sin vencimiento'].map(esc).join(' · ');
     return `<div class="cod-it${c.active ? '' : ' off'}">
-      <div class="cod-id"><div class="cod-nm"><b>${esc(c.code)}</b><span class="badge ${st[1]}">${st[0]}</span></div>${c.label ? `<div class="cod-lb">${esc(c.label)}</div>` : ''}<div class="hint">${meta}</div>${c.notes ? `<div class="hint cod-nt">${esc(c.notes)}</div>` : ''}</div>
+      <div class="cod-id"><div class="cod-nm"><b>${esc(c.code)}</b><span class="badge ${st[1]}">${st[0]}</span>${c.is_test ? '<span class="badge b-borrador" title="No cuenta en los totales de arriba">Prueba interna</span>' : ''}</div>${c.label ? `<div class="cod-lb">${esc(c.label)}</div>` : ''}<div class="hint">${meta}</div>${c.notes ? `<div class="hint cod-nt">${esc(c.notes)}</div>` : ''}<button class="cod-tst" data-codtest="${esc(c.code)}" data-on="${c.is_test ? '0' : '1'}">${c.is_test ? 'Volver a contarlo en los totales' : 'Marcar como prueba interna'}</button></div>
       <div class="cod-st">${pr ? stat(esc(String(c.uses || 0)) + (c.max_uses ? '<small> / ' + esc(String(c.max_uses)) + '</small>' : ''), 'Usos') + stat(esc(String(c.promo_subs || 0)), 'Suscripciones') + stat(esc(String(c.promo_active || 0)), 'Con promo activa') : stat(esc(String(c.uses)) + (c.max_uses ? '<small> / ' + esc(String(c.max_uses)) + '</small>' : ''), 'Usos') + stat(esc(String(c.active_now)), 'En prueba') + stat(esc(String(c.coffees)), c.uses ? esc(String(c.used_coffee)) + ' de ' + esc(String(c.uses)) + ' canjearon' : 'Cafés') + stat(esc(String(c.converted)) + (c.uses ? '<small> · ' + codPct(c.converted, c.uses) + '</small>' : ''), 'Suscriptos')}</div>
       <div class="cod-ac"><button class="btn sm sec" data-codusers="${esc(c.code)}" aria-expanded="${abierto}">${abierto ? 'Ocultar personas' : 'Personas'}</button><button class="btn sm sec" data-codedit="${esc(c.code)}">Editar</button><button class="btn sm ${c.active ? 'sec' : ''}" data-codtog="${esc(c.code)}" data-on="${c.active ? '0' : '1'}">${c.active ? 'Pausar' : 'Reactivar'}</button><button class="cod-x" data-coddel="${esc(c.code)}" title="Dar de baja ${esc(c.code)}" aria-label="Dar de baja ${esc(c.code)}">Dar de baja</button></div>
       ${abierto ? codUsers(c.code) : ''}</div>`;
@@ -6264,7 +6267,7 @@ function liveCodigos() {
   /* Historial: códigos dados de baja, con sus resultados (solo lectura) */
   const hrows = H.map((c) => {
     const abierto = COD.open === c.code;
-    return `<tr><td><b style="letter-spacing:.5px">${esc(c.code)}</b>${c.label ? `<div class="hint">${esc(c.label)}</div>` : ''}${c.notes ? `<div class="hint">${esc(c.notes)}</div>` : ''}</td>
+    return `<tr><td><b style="letter-spacing:.5px">${esc(c.code)}</b>${c.is_test ? ' <span class="badge b-borrador">Prueba interna</span>' : ''}${c.label ? `<div class="hint">${esc(c.label)}</div>` : ''}${c.notes ? `<div class="hint">${esc(c.notes)}</div>` : ''}</td>
       <td>${esc(COD_CANAL[c.channel] || c.channel)}<div class="hint">${c.audience === 'all' ? 'Para todos' : 'Solo nuevos'}</div></td><td>${c.kind === 'price' ? 'Descuento $' + esc(Number(c.promo_price || 0).toLocaleString('es-AR')) : esc(String(c.days)) + ' días'}</td>
       <td>${codFecha(c.created_at)}</td><td>${codFecha(c.deleted_at)}${c.deleted_by ? `<div class="hint">${esc(c.deleted_by)}</div>` : ''}</td>
       <td>${esc(String(c.uses))}</td><td>${esc(String(c.coffees))}${c.uses ? `<div class="hint">${esc(String(c.used_coffee))} de ${esc(String(c.uses))} canjearon</div>` : ''}</td>
@@ -6344,6 +6347,15 @@ liveBind = function () {
       onOk: () => setTimeout(() => confirmModal({ title: 'Confirmá la baja de ' + c, text: 'No se puede deshacer: no vas a poder reactivarlo ni volver a crear un código con el nombre ' + c + '.', ok: 'Dar de baja definitivamente', danger: true, word: c,
         onOk: async () => { const x = await api._rpc('admin_delete_trial_code', { p_code: c }); if (!x.ok) return toast(x.error); if (COD.edit && COD.edit.code === c) COD.edit = null; toast('Código ' + c + ' dado de baja. Lo ves en el historial.'); codLoad(true); } }), 0) });
   }));
+  $a('[data-codtest]', (b) => (b.onclick = async () => {
+    const on = b.dataset.on === '1', c = b.dataset.codtest;
+    b.disabled = true;
+    const x = await api._rpc('admin_set_trial_code_test', { p_code: c, p_test: on });
+    b.disabled = false;
+    if (!x.ok) return toast(x.error);
+    toast(on ? c + ' marcado como prueba interna: ya no cuenta en los totales.' : c + ' vuelve a contar en los totales.');
+    codLoad(true);
+  }));
   $a('[data-codtog]', (b) => (b.onclick = () => {
     const on = b.dataset.on === '1', c = b.dataset.codtog;
     confirmModal({ title: on ? '¿Reactivar ' + c + '?' : '¿Pausar ' + c + '?', text: on ? 'Se va a poder volver a usar en la app.' : 'Nadie más va a poder activarlo. Las pruebas que ya están en curso siguen hasta su fecha.', ok: on ? 'Reactivar' : 'Pausar', danger: !on,
@@ -6352,7 +6364,7 @@ liveBind = function () {
 };
 
 /* Registro de actividad (Equipo) */
-try { Object.assign(ACT_TXT, { trial_code_saved: 'Creó o editó un código de prueba', trial_code_paused: 'Pausó un código de prueba', trial_code_resumed: 'Reactivó un código de prueba', trial_code_deleted: 'Dio de baja un código de prueba' }); } catch (e) { /* ok */ }
+try { Object.assign(ACT_TXT, { trial_code_saved: 'Creó o editó un código de prueba', trial_code_paused: 'Pausó un código de prueba', trial_code_resumed: 'Reactivó un código de prueba', trial_code_deleted: 'Dio de baja un código de prueba', trial_code_test: 'Cambió si un código es de prueba interna' }); } catch (e) { /* ok */ }
 try { NAV_OK.push('codigos'); } catch (e) { /* ok */ }
 
 </script>
