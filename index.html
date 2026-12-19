@@ -2237,7 +2237,7 @@ const api = (() => {
         const ext = ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' })[file.type] || 'jpg';
         const id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2);
         const path = merchantId + '/' + id + '.' + ext;
-        const up = await client.storage.from('cafe-media').upload(path, file, { contentType: file.type, upsert: false });
+        const up = await client.storage.from('cafe-media').upload(path, file, { contentType: file.type, upsert: false, cacheControl: '31536000' });
         if (up.error) return { ok: false, error: 'No pudimos subir la imagen. Probá de nuevo.' };
         const { data } = client.storage.from('cafe-media').getPublicUrl(path);
         return { ok: true, url: data.publicUrl };
@@ -2671,9 +2671,9 @@ async function liveSaveDraft() {
   liveReqId = r.id; return true;
 }
 
-// Achica la imagen antes de subirla: fotos a 1600 px y logo a 1000 px, para que la app y el portal carguen rápido.
+// Achica la imagen antes de subirla: fotos a 1200 px (JPEG 0.75) y logo a 500 px, para que la app y el portal carguen rápido y gasten menos tráfico.
 async function compressImage(file, kind) {
-  const maxDim = kind === 'logo' ? 1000 : 1600;
+  const maxDim = kind === 'logo' ? 500 : 1200;
   try {
     let bmp;
     if (window.createImageBitmap) { try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { bmp = await createImageBitmap(file); } }
@@ -2685,7 +2685,7 @@ async function compressImage(file, kind) {
     const png = kind === 'logo' && file.type === 'image/png';
     if (!png) { cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, w, h); }
     cx.drawImage(bmp, 0, 0, w, h);
-    const blob = await new Promise((res) => cv.toBlob(res, png ? 'image/png' : 'image/jpeg', 0.85));
+    const blob = await new Promise((res) => cv.toBlob(res, png ? 'image/png' : 'image/jpeg', 0.75));
     if (!blob) return file;
     if (blob.size >= file.size && file.size <= 5 * 1024 * 1024) return file;
     const ext = png ? 'png' : 'jpg';
