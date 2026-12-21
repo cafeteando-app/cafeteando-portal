@@ -1944,6 +1944,7 @@ select.pol-fixed:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fi
 .rep-chart .rep-chh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}.rep-chart .rep-chh h2{margin:0}
 .grid.rep-grid{gap:14px}.rep-chart{margin-bottom:16px}
 .main .grid.rep-grid>.card.rep-k{margin:0}
+.rngs .rng-add{align-self:flex-start;background:none;border:0;padding:0;color:var(--terracota);font:inherit;font-size:13px;font-weight:600;cursor:pointer}.rngs .rng-add:hover{text-decoration:underline}.rngs>small.err{display:block}.rng.m{flex-wrap:nowrap}.rng.m select{width:96px}
 
 </style>
 </head>
@@ -2567,7 +2568,7 @@ function liveFmtSched(s) {
   if (!Array.isArray(s) || s.length !== 7) return '—';
   const N = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
   const h = (t) => String(t || '').replace(/^0/, '');
-  const key = (d) => (d && d.on && d.r && d.r[0]) ? h(d.r[0][0]) + '–' + h(d.r[0][1]) : 'cerrado';
+  const key = (d) => (d && d.on && d.r && d.r[0]) ? d.r.filter((r) => r && r[0] && r[1]).map((r) => h(r[0]) + '–' + h(r[1])).join(' y ') : 'cerrado';
   const out = []; let i = 0;
   while (i < 7) { let j = i; while (j + 1 < 7 && key(s[j + 1]) === key(s[i])) j++; out.push((j > i ? N[i] + ' a ' + N[j] : N[i]) + ' ' + key(s[i])); i = j + 1; }
   return out.join(' · ');
@@ -2653,7 +2654,7 @@ function liveApplyPayload(p) {
   contractOk = true;
   window.__igPhotos = !!p.photos_from_instagram;
   doneCafe = !!(p.name && p.logo_url && photos.length >= 1 && (svc.size || p.other_services));
-  doneDisp = !!(Array.isArray(p.schedule) && p.schedule.some((d) => d.on && d.r.length && d.r.every(rOk)) && p.daily_stock >= MIN_CUPO);
+  doneDisp = !!(Array.isArray(p.schedule) && p.schedule.some((d) => d.on && d.r.length && dayOk(d)) && p.daily_stock >= MIN_CUPO);
 }
 
 function liveBuildPayload() {
@@ -3066,7 +3067,24 @@ const mins=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
 const T30=[];for(let m=0;m<1440;m+=30)T30.push(String(Math.floor(m/60)).padStart(2,'0')+':'+(m%60?'30':'00'));
 const tsel=(val,attr,list)=>{const l=list.slice();if(val&&!l.includes(val)){l.push(val);l.sort()}return `<select class="tsel" ${attr}><option value="">--:--</option>${l.map(t=>`<option ${t===val?'selected':''}>${t}</option>`).join('')}</select>`};
 const rOk=r=>r[0]&&r[1]&&mins(r[1])-mins(r[0])>=240;
-const schedOk=()=>sched.every(d=>!d.on||d.r.every(rOk));
+/* Horario partido (21/12, llave split_schedule_enabled → window.__split): hasta 2 franjas por día;
+   al menos una de 4 hs seguidas, la otra libre, sin superponerse. */
+const rFlex=r=>r[0]&&r[1]&&mins(r[1])>mins(r[0]);
+const rngsOverlap=rs=>{const a=rs.slice().sort((x,y)=>mins(x[0])-mins(y[0]));return a.length>1&&mins(a[1][0])<mins(a[0][1])};
+const dayOk=d=>!d.on||(d.r.length===1?!!rOk(d.r[0]):(d.r.length===2&&d.r.every(rFlex)&&d.r.some(rOk)&&!rngsOverlap(d.r)));
+const schedOk=()=>sched.every(dayOk);
+function rngsHtml(d,i){
+ if(!d.on)return '<span class="hint">Cerrado</span>';
+ const multi=d.r.length>1;
+ let h=d.r.map((r,k)=>`<div class="rng${multi?' m':''}">${tsel(r[0],`data-rin="${i},${k},0" aria-label="Hora de apertura, ${DAYS[i]}${multi?', franja '+(k+1):''}"`,multi?T30:T30.filter(t=>mins(t)<=1410-240))}<span>a</span>${tsel(r[1],`data-rin="${i},${k},1" aria-label="Hora de cierre, ${DAYS[i]}${multi?', franja '+(k+1):''}"`,multi?T30.filter(t=>!r[0]||mins(t)>mins(r[0])):T30.filter(t=>!r[0]||mins(t)-mins(r[0])>=240))}${multi?`<button class="x" data-rdel="${i},${k}" title="Quitar franja">×</button>`:''}${multi||rOk(r)||(!r[0]&&!r[1])?'':'<small class="err">Mínimo 4 hs seguidas</small>'}</div>`).join('');
+ if(multi&&d.r.every(rFlex)){
+  if(rngsOverlap(d.r))h+='<small class="err">Las franjas no se pueden superponer</small>';
+  else if(!d.r.some(rOk))h+='<small class="err">Una de las franjas tiene que ser de 4 hs seguidas</small>';
+ }
+ if(window.__split&&d.r.length<2)h+=`<button class="rng-add" data-radd="${i}">+ Agregar franja</button>`;
+ return h;
+}
+const schedSub=()=>window.__split?'Hasta 2 franjas por día (por ejemplo, si cerrás al mediodía). Al menos una de 4 horas seguidas.':null;
 const esc=t=>String(t||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 function extraCard(){const ap=status==='aprobado';const st=extra.review?'<span class="badge b-correccion" style="margin-left:6px">En revisión</span>':(extra.pub.length?'<span class="badge b-aprobado" style="margin-left:6px">Publicado</span>':'');
  const it=extra.items;
@@ -3088,9 +3106,9 @@ function closuresHtml(){const L=closuresList(),t=clToday();if(!L.length)return '
 function dispSummary(){const on=sched.filter(d=>d.on).length,cl=closuresList().length;return `<div class="ds-sum"><div><span class="qa-ic">${typeof qSvg==='function'?qSvg('disp',20):''}</span><b>${on}</b><small>${on===1?'día abierto':'días abiertos'} por semana</small></div><div><span class="qa-ic">${typeof qSvg==='function'?qSvg('cafe',20):''}</span><b>${Number.isInteger(cupo)?cupo:'—'}</b><small>cafés por día</small></div><div><span class="qa-ic">${typeof qSvg==='function'?qSvg('adh',20):''}</span><b>${cl}</b><small>${cl===1?'cierre programado':'cierres programados'}</small></div></div>`}
 function mDisp(){return `<div class="top"><div><h1>Horarios y cupo</h1><p class="muted">Elegí cuándo se puede canjear en tu local y cuántos cafés ofrecés por día. Los cambios se ven en la app al instante.</p></div></div>
  ${dispSummary()}
- <div class="cols disp"><div class="stack"><div class="card"><h2><span class="ds-n">1</span>Días y horarios para canjes ${tip('Franja: el rango de horas en que los usuarios pueden canjear su café en tu local.')}</h2><p class="muted" style="margin:4px 0 14px">Son los horarios que ve la app para canjear. Elegí una franja por día, de al menos 4 horas seguidas.</p>
+ <div class="cols disp"><div class="stack"><div class="card"><h2><span class="ds-n">1</span>Días y horarios para canjes ${tip('Franja: el rango de horas en que los usuarios pueden canjear su café en tu local.')}</h2><p class="muted" style="margin:4px 0 14px">Son los horarios que ve la app para canjear. ${schedSub()||'Elegí una franja por día, de al menos 4 horas seguidas.'}</p>
  ${sched.map((d,i)=>`<div class="week2"><b>${DAYS[i]}</b><button class="toggle ${d.on?'on':''}" data-ton="${i}"></button>
- <div class="rngs">${d.on?d.r.map((r,k)=>`<div class="rng">${tsel(r[0],`data-rin="${i},${k},0" aria-label="Hora de apertura, ${DAYS[i]}"`,T30.filter(t=>mins(t)<=1410-240))}<span>a</span>${tsel(r[1],`data-rin="${i},${k},1" aria-label="Hora de cierre, ${DAYS[i]}"`,T30.filter(t=>!r[0]||mins(t)-mins(r[0])>=240))}${d.r.length>1?`<button class="x" data-rdel="${i},${k}" title="Quitar franja">×</button>`:''}${rOk(r)||(!r[0]&&!r[1])?'':'<small class="err">Mínimo 4 hs seguidas</small>'}</div>`).join(''):'<span class="hint">Cerrado</span>'}</div>
+ <div class="rngs">${rngsHtml(d,i)}</div>
  <span></span></div>`).join('')}</div>${typeof coffeeMenuCard==='function'?coffeeMenuCard():''}${typeof localMenuCard==='function'?localMenuCard():''}<details class="card fold" ${closuresList().length||window.__clOpen?'open':''}><summary><h2><span class="ds-n">3</span>Cierres especiales</h2></summary>${closuresHtml()}<div class="grid g3" style="margin-top:12px"><div><label for="cl_f">Desde</label><input id="cl_f" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div><label for="cl_t">Hasta</label><input id="cl_t" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div style="align-self:end"><button class="btn sec" data-cl-add>Agregar cierre</button></div></div><div class="ferr" id="cl_e" role="alert"></div><p class="hint" style="margin-top:8px">Para feriados o días puntuales. La app muestra tu local cerrado esos días y no permite canjes. Para un solo día, poné la misma fecha en "Desde" y "Hasta".</p><details class="pg"><summary>¿Cierre especial, pausa o interruptor? Cuál usar</summary>${pauseGuide()}</details></details></div><div class="stack">
  <div class="card"><h2><span class="ds-n">2</span>Cupo diario de cafés ${tip('Cupo: la cantidad máxima de cafés que entregás por día en canjes.')}</h2><br><div class="field" style="max-width:260px"><label>Cafés por día</label><input type="number" value="${Number.isInteger(cupo)?cupo:''}" placeholder="Ej: 10" min="${MIN_CUPO}" data-cupo style="${cupoOk()||!Number.isInteger(cupo)?'':'border-color:var(--bad-text)'}"><div class="hint" style="${cupoOk()?'':'color:var(--bad-text);font-weight:600'}">Mínimo obligatorio: ${MIN_CUPO} cafés por día. Recomendamos 10.</div></div>
  <p class="hint" style="margin-bottom:12px">Cada canje es un café. La variedad la elegís vos al momento del canje: acá solo indicás cuántos.</p><div class="note"><b>¿Qué pasa si se agota?</b> La app deja de ofrecer canjes en tu local hasta el día siguiente, cuando el cupo se renueva solo. Si cambiás el cupo, se aplica al instante y los canjes de hoy se respetan.</div></div>
@@ -4291,11 +4309,11 @@ function bind(){
  document.querySelectorAll('[data-tg]').forEach(e=>e.onclick=()=>{e.classList.toggle('on');e.setAttribute('aria-checked',e.classList.contains('on'));const k=e.dataset.tg,v=e.classList.contains('on');if(k)emailPrefs[k]=v;if(api.live&&k){api.setEmailPref(k,v).then(ok=>{if(!ok){e.classList.toggle('on');emailPrefs[k]=!v;toast('No se pudo guardar. Probá de nuevo.')}})}});
  document.querySelectorAll('[data-cupo]').forEach(e=>e.onchange=()=>{cupo=e.value===''?NaN:parseInt(e.value,10);render()});
  document.querySelectorAll('[data-ton]').forEach(e=>e.onclick=()=>{sched[+e.dataset.ton].on^=1;render()});
- document.querySelectorAll('[data-radd]').forEach(e=>e.onclick=()=>{const d=sched[+e.dataset.radd];const l=d.r[0][1];d.r.push([l<'17:00'?'17:00':l,'']);d.r[1]=['18:00','22:00'];render()});
+ document.querySelectorAll('[data-radd]').forEach(e=>e.onclick=()=>{const d=sched[+e.dataset.radd];if(d.r.length<2)d.r.push(['','']);render()});
  document.querySelectorAll('[data-rdel]').forEach(e=>e.onclick=()=>{const[i,k]=e.dataset.rdel.split(',').map(Number);sched[i].r.splice(k,1);render()});
  document.querySelectorAll('[data-rin]').forEach(e=>e.onchange=()=>{const[i,k,j]=e.dataset.rin.split(',').map(Number);sched[i].r[k][j]=e.value;render()});
  document.querySelectorAll('[data-save]').forEach(e=>e.onclick=async()=>{
-  if(mview==='disp'&&!schedOk()){toast('Revisemos las franjas: necesitamos mínimo 4 horas seguidas');return}
+  if(mview==='disp'&&!schedOk()){toast(sched.some(d=>d.on&&d.r.length>1)?'Revisemos las franjas: al menos una de 4 horas seguidas y sin superponerse':'Revisemos las franjas: necesitamos mínimo 4 horas seguidas');return}
   if(mview==='disp'&&api.live&&!sched.some(d=>d.on)){toast('Abrí al menos un día para atender canjes');return}
   if(mview==='disp'&&!cupoOk()){toast('El cupo mínimo es de '+MIN_CUPO+' cafés por día');return}
   if(mview==='disp'&&extra.items.some(x=>!x.text.trim())){document.querySelectorAll('[data-extra-text]').forEach(el=>{const bad=!el.value.trim();el.classList.toggle('invalid',bad);el.setAttribute('aria-invalid',bad)});toast('Falta el texto de algún beneficio. Podés completarlo o quitarlo');return}
@@ -5528,7 +5546,7 @@ function qaSub(k) {
     if (k === 'disp' && typeof sched !== 'undefined') {
       const t = clToday(), closed = closuresList().some((x) => x.from <= t && x.to >= t); if (closed) return 'Hoy: cierre especial';
       const d = sched[(new Date().getDay() + 6) % 7]; if (!d || !d.on || !d.r || !d.r[0] || !d.r[0][0] || !d.r[0][1]) return 'Hoy cerrado';
-      return `Hoy de ${d.r[0][0]} a ${d.r[0][1]}`;
+      return 'Hoy de ' + d.r.filter((r) => r && r[0] && r[1]).map((r) => r[0] + ' a ' + r[1]).join(' y ');
     }
     if (k === 'adh') return (typeof needsUpdate === 'function' && needsUpdate()) ? 'Hay condiciones nuevas' : 'Todo al día';
     if (k === 'canje') return 'Guía para tu equipo';
@@ -6518,9 +6536,9 @@ function mDispV2(){
  const CL=`<details class="card fold" ${closuresList().length||window.__clOpen?'open':''}><summary><h2><span class="ds-n"></span>Cierres especiales</h2></summary>${closuresHtml()}<div class="grid g3" style="margin-top:12px"><div><label for="cl_f">Desde</label><input id="cl_f" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div><label for="cl_t">Hasta</label><input id="cl_t" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" data-date></div><div style="align-self:end"><button class="btn sec" data-cl-add>Agregar cierre</button></div></div><div class="ferr" id="cl_e" role="alert"></div><p class="hint" style="margin-top:8px">Feriados o días puntuales: la app muestra tu local cerrado. Para un solo día, repetí la fecha.</p><details class="pg"><summary>¿Cierre especial, pausa o interruptor? Cuál usar</summary>${pauseGuide()}</details></details>`;
  return `<div class="top"><div><h1>Horarios y cupo</h1><p class="muted">Cuándo se puede canjear en tu local y cuántos cafés das por día. Los cambios se ven en la app al instante.</p></div></div>
  ${dispSummary()}
- <div class="cols disp"><div class="stack"><div class="card"><h2><span class="ds-n"></span>Días y horarios para canjes ${tip('Franja: el rango de horas en que los usuarios pueden canjear su café en tu local.')}</h2><p class="muted card-sub">Una franja por día, de al menos 4 horas seguidas.</p>
+ <div class="cols disp"><div class="stack"><div class="card"><h2><span class="ds-n"></span>Días y horarios para canjes ${tip('Franja: el rango de horas en que los usuarios pueden canjear su café en tu local.')}</h2><p class="muted card-sub">${schedSub()||'Una franja por día, de al menos 4 horas seguidas.'}</p>
  ${sched.map((d,i)=>`<div class="week2"><b>${DAYS[i]}</b><button class="toggle ${d.on?'on':''}" data-ton="${i}"></button>
- <div class="rngs">${d.on?d.r.map((r,k)=>`<div class="rng">${tsel(r[0],`data-rin="${i},${k},0" aria-label="Hora de apertura, ${DAYS[i]}"`,T30.filter(t=>mins(t)<=1410-240))}<span>a</span>${tsel(r[1],`data-rin="${i},${k},1" aria-label="Hora de cierre, ${DAYS[i]}"`,T30.filter(t=>!r[0]||mins(t)-mins(r[0])>=240))}${d.r.length>1?`<button class="x" data-rdel="${i},${k}" title="Quitar franja">×</button>`:''}${rOk(r)||(!r[0]&&!r[1])?'':'<small class="err">Mínimo 4 hs seguidas</small>'}</div>`).join(''):'<span class="hint">Cerrado</span>'}</div>
+ <div class="rngs">${rngsHtml(d,i)}</div>
  <span></span></div>`).join('')}</div>${CUPO}${xtra?CL:''}</div><div class="stack">${xtra||CL}${extraCard()}</div></div>${typeof policyLegend==='function'?policyLegend():''}${saveBar('Guardar cambios')}`}
 
 /* Textos más cortos (viejo → nuevo). Se aplican sobre el HTML del panel solo en v2. */
@@ -6907,23 +6925,27 @@ function apvData() {
 const APV_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const apvMin = (t) => { const [x, y] = String(t || '').split(':').map(Number); return (x || 0) * 60 + (y || 0); };
 const apvHH = (t) => { const m = apvMin(t); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
-const apvDia = (i) => { const s = (sched || [])[i]; return s && s.on && s.r && s.r[0] && s.r[0][0] && s.r[0][1] && apvMin(s.r[0][0]) !== apvMin(s.r[0][1]) ? s.r[0] : null; };
+/* Franjas válidas del día (horario partido: hasta 2), ordenadas. */
+const apvRangos = (i) => { const s = (sched || [])[i]; if (!s || !s.on || !Array.isArray(s.r)) return [];
+  return s.r.filter((r) => r && r[0] && r[1] && apvMin(r[0]) !== apvMin(r[1])).sort((a, b) => apvMin(a[0]) - apvMin(b[0])); };
+const apvFin = (t) => apvMin(t) || 1440;
 function apvHoy() {
-  const now = new Date(), d = (now.getDay() + 6) % 7, r = apvDia(d), m = now.getHours() * 60 + now.getMinutes();
-  const open = !!r && m >= apvMin(r[0]) && m < apvMin(r[1]);
-  if (open) return { open, txt: `Abierto · ${apvHH(r[0])} a ${apvHH(r[1])} hs` };
-  const est = r ? 'Cerrado' : 'Cerrado hoy';
-  if (r && m < apvMin(r[0])) return { open, txt: `${est} · Abre hoy a las ${apvHH(r[0])}` };
+  const now = new Date(), d = (now.getDay() + 6) % 7, rs = apvRangos(d), m = now.getHours() * 60 + now.getMinutes();
+  const act = rs.find((r) => m >= apvMin(r[0]) && m < apvFin(r[1]));
+  if (act) return { open: true, txt: `Abierto · ${apvHH(act[0])} a ${apvHH(act[1])} hs` };
+  const est = rs.length ? 'Cerrado' : 'Cerrado hoy';
+  const prox = rs.find((r) => m < apvMin(r[0]));
+  if (prox) return { open: false, txt: `${est} · Abre hoy a las ${apvHH(prox[0])}` };
   for (let k = 1; k <= 7; k++) {
-    const i = (d + k) % 7, x = apvDia(i);
-    if (x) return { open, txt: `${est} · ${k === 1 ? 'Abre mañana' : 'Abre el ' + APV_DIAS[i].toLowerCase()} a las ${apvHH(x[0])}` };
+    const i = (d + k) % 7, x = apvRangos(i)[0];
+    if (x) return { open: false, txt: `${est} · ${k === 1 ? 'Abre mañana' : 'Abre el ' + APV_DIAS[i].toLowerCase()} a las ${apvHH(x[0])}` };
   }
-  return { open, txt: est };
+  return { open: false, txt: est };
 }
 function apvSemana() {
   const hoy = (new Date().getDay() + 6) % 7;
-  return `<div class="apv-week">${APV_DIAS.map((n, i) => { const r = apvDia(i), h = i === hoy;
-    return `<div class="${h ? 'hoy' : ''}"><span>${n}</span><span class="${r ? '' : 'cerr'}">${r ? apvHH(r[0]) + ' - ' + apvHH(r[1]) : 'Cerrado'}</span></div>`; }).join('')}</div>`;
+  return `<div class="apv-week">${APV_DIAS.map((n, i) => { const rs = apvRangos(i), h = i === hoy;
+    return `<div class="${h ? 'hoy' : ''}"><span>${n}</span><span class="${rs.length ? '' : 'cerr'}">${rs.length ? rs.map((r) => apvHH(r[0]) + ' - ' + apvHH(r[1])).join(' / ') : 'Cerrado'}</span></div>`; }).join('')}</div>`;
 }
 
 const apvRound = (k) => `<span class="apv-rb">${apvIco(k, 20)}</span>`;
@@ -7386,6 +7408,32 @@ liveBind = function () {
 try { Object.assign(ACT_TXT, { marketing_action_saved: 'Cargó o editó una acción de marketing', marketing_action_deleted: 'Dio de baja una acción de marketing' }); } catch (e) { /* ok */ }
 try { NAV_OK.push('acciones'); } catch (e) { /* ok */ }
 try { ACT_TXT.activation_reminder_sent = 'Le mandó el mail para activarse a'; } catch (e) { /* ok */ }
+
+</script>
+<script>
+/* ===== Horario partido (21/12): hasta 2 franjas por día =====
+   El botón "+ Agregar franja" (rngsHtml, 30-locals-schedule.js) aparece solo si window.__split.
+   Llave: app_config.split_schedule_feature ('on' = todos) o split_schedule_preview_emails
+   (RPC split_schedule_enabled). Se consulta al cargar y cada vez que cambia el usuario. */
+window.__split = !api.live;
+let splitUid = null, splitBusy = false;
+function splitCheck() {
+  if (!api.live || splitBusy || typeof api.user !== 'function') return;
+  const u = api.user(), uid = u && u.id;
+  if (!uid || uid === splitUid) return;
+  splitBusy = true;
+  api._rpc('split_schedule_enabled', {}).then((r) => {
+    splitBusy = false;
+    if (!r || !r.ok) return;
+    splitUid = uid;
+    const on = r.data === true;
+    if (on !== window.__split) { window.__split = on; try { render(); } catch (e) { /* */ } }
+  }).catch(() => { splitBusy = false; });
+}
+(function () {
+  const render0 = render;
+  render = function () { render0.apply(this, arguments); try { splitCheck(); } catch (e) { /* */ } };
+})();
 
 </script>
 </body>
