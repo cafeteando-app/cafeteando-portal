@@ -1946,6 +1946,7 @@ select.pol-fixed:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fi
 .main .grid.rep-grid>.card.rep-k{margin:0}
 .rngs .rng-add{align-self:flex-start;background:none;border:0;padding:0;color:var(--terracota);font:inherit;font-size:13px;font-weight:600;cursor:pointer}.rngs .rng-add:hover{text-decoration:underline}.rngs>small.err{display:block}.rng.m{flex-wrap:nowrap}.rng.m select{width:96px}
 .brdel-row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}.brdel-row span{display:flex;flex-direction:column;gap:2px;min-width:0}.brdel-row small{color:var(--muted);font-size:13px}
+.brd{margin:0 0 14px;text-align:center}.brd-warn{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(179,68,58,.08);color:var(--bad-text);font-size:13.5px;line-height:1.45}.brd-pause{margin:0;font-size:13px;color:var(--muted)}.brd-pause a{color:var(--terracota);font-weight:600}.card:has(.brd) .field{text-align:center}.card:has(.brd) .field input{text-align:center}
 
 </style>
 </head>
@@ -7470,9 +7471,10 @@ function brDelAsk(i) {
   const l = locals[i]; if (!l) return;
   const nom = esc(l.name || l.addr || 'esta sucursal');
   confirmModal({
+    icon: '<img src="assets/mascota-oscura.png" alt="">',
     title: `¿Dar de baja ${nom}?`,
-    text: 'Antes de seguir, tené en cuenta lo que pasa:',
-    html: `<div class="bj"><div class="bj-b"><b>Lo que pasa con esta sucursal</b><ul><li>Deja de figurar en la app y no recibe más canjes.</li><li>Se eliminan sus datos, fotos y logo, y el acceso de sus encargados.</li></ul></div><div class="bj-b"><b>Lo que sigue igual</b><ul><li>Tu cuenta y tus otras sucursales.</li></ul></div><p class="bj-warn"><b>Es definitivo:</b> no se puede deshacer. Si más adelante la querés volver a sumar, la cargás de nuevo con "+ Sucursal".</p><p class="bj-pause">¿Es algo temporal? Mejor <a href="#" data-baja-pause>programá una pausa</a> y vuelve sola.</p></div>`,
+    text: 'La sucursal deja de figurar en la app y no recibe más canjes. Se eliminan sus datos, fotos y logo, y el acceso de sus encargados. Tu cuenta y tus otras sucursales siguen igual.',
+    html: `<div class="brd"><p class="brd-warn"><b>Es definitivo.</b> Si más adelante la querés volver a sumar, la cargás de nuevo con "+ Sucursal".</p><p class="brd-pause">¿Es algo temporal? Mejor <a href="#" data-baja-pause>programá una pausa</a> y vuelve sola.</p></div>`,
     word: 'BAJA', ok: 'Dar de baja la sucursal', danger: true,
     onOk: async () => {
       if (!api.live) { toast('Baja de sucursal (simulado)'); return; }
