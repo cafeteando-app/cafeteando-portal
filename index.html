@@ -1940,6 +1940,10 @@ select.pol-fixed:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fi
 .cod-tst:hover{color:var(--terracota)}
 .rep-dates{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.rep-dates label{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--muted)}.rep-dates input{padding:6px 8px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:13.5px;color:var(--ink);background:#fff}
 .rep-k .rep-d{font-weight:600}
+.rep-k.rk2{display:flex;flex-direction:column;padding:16px 18px}.rep-k.rk2 .kpi{font-size:28px;line-height:1.15;margin:2px 0 4px}.rep-k.rk2 .rk-d{margin-top:auto;padding-top:8px}.rep-k.rk2 .rk-d .rep-d{margin-top:0}
+.rep-chart .rep-chh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}.rep-chart .rep-chh h2{margin:0}
+.grid.rep-grid{gap:14px}.rep-chart{margin-bottom:16px}
+.main .grid.rep-grid>.card.rep-k{margin:0}
 
 </style>
 </head>
@@ -4519,7 +4523,7 @@ function repDeltaPts(cur, prev) {
   cur = Number(cur || 0); prev = Number(prev || 0);
   const d = Math.round((cur - prev) * 10) / 10, fmt = (x) => x.toLocaleString('es-AR', { maximumFractionDigits: 1 });
   if (!d) return `<span class="rep-d">= igual que el período anterior (${fmt(prev)}%)</span>`;
-  return `<span class="rep-d ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${fmt(Math.abs(d))} punto${Math.abs(d) === 1 ? '' : 's'} vs. período anterior (${fmt(prev)}%)</span>`;
+  return `<span class="rep-d ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${fmt(Math.abs(d))} pts vs. período anterior (${fmt(prev)}%)</span>`;
 }
 function repDeltaRatio(cur, prev) {
   cur = Number(cur || 0); prev = Number(prev || 0);
@@ -4575,6 +4579,24 @@ function repDow(dow) {
   return `<div class="rep-dow">${L.map((l, i) => `<div class="rep-dr"><span>${l}</span><div class="rep-dt"><i style="width:${Math.round((D[i] / max) * 100)}%"></i></div><b>${D[i]}</b></div>`).join('')}</div>`;
 }
 
+function redCard(label, value, detail, delta) {
+  return `<div class="card rep-k rk2"><div class="muted">${label}</div><div class="kpi">${value}</div><div class="hint">${detail}</div>${delta ? `<div class="rk-d">${delta}</div>` : ''}</div>`;
+}
+/* rangos largos: canjes agrupados por semana (sin detalle por día) */
+function redWeeks(S) {
+  const out = [];
+  S.forEach((x, i) => { if (i % 7 === 0) out.push({ d: x.d, n: 0, w: 0 }); const o = out[out.length - 1]; o.n += x.n; o.w += Number(x.w || 0); });
+  return out;
+}
+function redChart(R) {
+  const S = R.series || [];
+  if (!S.length) return '';
+  const wk = S.length > 92;
+  const total = S.reduce((a, x) => a + x.n, 0), avg = total / S.length;
+  const best = S.reduce((m, x) => (x.n > m.n ? x : m), S[0]);
+  const side = total ? `<span class="hint">${avg.toLocaleString('es-AR', { maximumFractionDigits: 1 })} por día · mejor día ${repDate(best.d)} (${best.n})</span>` : '';
+  return `<div class="card rep-chart"><div class="rep-chh"><h2>${wk ? 'Canjes por semana' : 'Canjes por día'}</h2>${side}</div>${wk ? repBars(redWeeks(S)) : repBars(S, R.det || {})}</div>`;
+}
 function redControls() {
   const opts = [['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['all', 'Desde el inicio'], ['custom', 'Elegir fechas']];
   const r = redRange(), today = redIso(new Date());
@@ -4595,18 +4617,19 @@ function repRed() {
   const perMember = C.members ? (redM / C.members) : 0, perMemberP = P.members ? (P.red_members / P.members) : 0;
   const occRaw = C.offered ? (C.red_visible / C.offered) * 100 : 0, occP = P.offered ? (P.red_visible / P.offered) * 100 : 0;
   const occ = occRaw && occRaw < 1 ? occRaw.toLocaleString('es-AR', { maximumFractionDigits: 2 }) : (Math.round(occRaw * 10) / 10).toLocaleString('es-AR');
-  const dl = (x) => (cmp ? '<br>' + x : '');
+  const dl = (x) => (cmp ? x : '');
   const yr = (s) => { const t = String(s).split('-'); return t[2] + '/' + t[1] + '/' + t[0].slice(2); };
   const per = cmp ? `Del <b>${yr(R.from)}</b> al <b>${yr(R.to)}</b> (${R.days} día${R.days === 1 ? '' : 's'}) · comparado con el ${yr(R.prev_from)} al ${yr(R.prev_to)}.` : `Desde el inicio: del <b>${yr(R.from)}</b> al <b>${yr(R.to)}</b> (${R.days} días). Sin comparación.`;
   return controls + `<p class="hint rep-per">${per}${R.exclude_test ? ' No incluye locales de prueba.' : ''}</p>
   <div class="grid g3 rep-grid">
-    ${repCard('Canjes', repNum(C.redemptions), `${repNum(redM)} de socios · ${repNum(redW)} de bienvenida${dl(repDelta(C.redemptions, P.redemptions))}`)}
-    ${repCard('Socios que canjearon', repNum(C.members), `${C.welcome_users ? `+ ${repNum(C.welcome_users)} persona${C.welcome_users === 1 ? '' : 's'} con café de bienvenida` : 'Socios distintos con al menos un canje'}${dl(repDelta(C.members, P.members))}`)}
-    ${repCard('Canjes por socio', perMember ? perMember.toLocaleString('es-AR', { maximumFractionDigits: 1 }) : '0', `Canjes de socios en el período (máximo posible: ${R.days}, 1 por día)${dl(repDeltaRatio(Math.round(perMember * 10) / 10, Math.round(perMemberP * 10) / 10))}`)}
-    ${repCard('Ocupación de cupos', occ + '%', `${repNum(C.red_visible)} canje${C.red_visible === 1 ? '' : 's'} sobre ${repNum(C.offered)} cupos ofrecidos${dl(repDeltaPts(occRaw, occP))}`)}
-    ${repCard('Locales con canjes', repNum(C.cafes_with), `De ${repNum(S.visible_cafes)} visibles hoy${dl(repDelta(C.cafes_with, P.cafes_with))}`)}
-    ${repCard('Ingresos', repMoney(C.revenue), `${repNum(C.payments)} pago${C.payments === 1 ? '' : 's'} aprobado${C.payments === 1 ? '' : 's'}${dl(repDelta(C.revenue, P.revenue, true))}`)}
+    ${redCard('Canjes', repNum(C.redemptions), `${repNum(redM)} de socios · ${repNum(redW)} de bienvenida`, dl(repDelta(C.redemptions, P.redemptions)))}
+    ${redCard('Socios que canjearon', repNum(C.members), C.welcome_users ? `+ ${repNum(C.welcome_users)} persona${C.welcome_users === 1 ? '' : 's'} con café de bienvenida` : 'Socios distintos con al menos un canje', dl(repDelta(C.members, P.members)))}
+    ${redCard('Canjes por socio', perMember ? perMember.toLocaleString('es-AR', { maximumFractionDigits: 1 }) : '0', `Promedio del período (máximo posible: ${R.days})`, dl(repDeltaRatio(Math.round(perMember * 10) / 10, Math.round(perMemberP * 10) / 10)))}
+    ${redCard('Ocupación de cupos', occ + '%', `${repNum(C.red_visible)} canje${C.red_visible === 1 ? '' : 's'} sobre ${repNum(C.offered)} cupos ofrecidos`, dl(repDeltaPts(occRaw, occP)))}
+    ${redCard('Locales con canjes', repNum(C.cafes_with), `De ${repNum(S.visible_cafes)} visibles hoy`, dl(repDelta(C.cafes_with, P.cafes_with)))}
+    ${redCard('Ingresos', repMoney(C.revenue), `${repNum(C.payments)} pago${C.payments === 1 ? '' : 's'} aprobado${C.payments === 1 ? '' : 's'}`, dl(repDelta(C.revenue, P.revenue, true)))}
   </div>
+  ${redChart(R)}
   <div class="grid g2 rep-two">
     <div class="card" style="margin:0"><h2>Canjes por día de la semana</h2>${repDow(R.dow)}</div>
     <div class="card" style="margin:0"><h2>Hoy en la red</h2><ul class="rep-snap">
