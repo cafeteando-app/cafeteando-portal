@@ -1947,6 +1947,7 @@ select.pol-fixed:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fi
 .rngs .rng-add{align-self:flex-start;background:none;border:0;padding:0;color:var(--terracota);font:inherit;font-size:13px;font-weight:600;cursor:pointer}.rngs .rng-add:hover{text-decoration:underline}.rngs>small.err{display:block}.rng.m{flex-wrap:nowrap}.rng.m select{width:96px}
 .brdel-row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}.brdel-row span{display:flex;flex-direction:column;gap:2px;min-width:0}.brdel-row small{color:var(--muted);font-size:13px}
 .brd{margin:0 0 14px;text-align:center}.brd-warn{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:rgba(179,68,58,.08);color:var(--bad-text);font-size:13.5px;line-height:1.45}.brd-pause{margin:0;font-size:13px;color:var(--muted)}.brd-pause a{color:var(--terracota);font-weight:600}.card:has(.brd) .field{text-align:center}.card:has(.brd) .field input{text-align:center}
+.brd-list{list-style:none;margin:0 0 12px;padding:0;font-size:14px;line-height:1.45;color:var(--muted)}.brd-list li{padding:6px 0;border-top:1px solid var(--line)}.brd-list li:first-child{border-top:0}
 
 </style>
 </head>
@@ -7473,8 +7474,8 @@ function brDelAsk(i) {
   confirmModal({
     icon: '<img src="assets/mascota-oscura.png" alt="">',
     title: `¿Dar de baja ${nom}?`,
-    text: 'La sucursal deja de figurar en la app y no recibe más canjes. Se eliminan sus datos, fotos y logo, y el acceso de sus encargados. Tu cuenta y tus otras sucursales siguen igual.',
-    html: `<div class="brd"><p class="brd-warn"><b>Es definitivo.</b> Si más adelante la querés volver a sumar, la cargás de nuevo con "+ Sucursal".</p><p class="brd-pause">¿Es algo temporal? Mejor <a href="#" data-baja-pause>programá una pausa</a> y vuelve sola.</p></div>`,
+    text: '¿Es algo temporal? Mejor <a href="#" data-baja-pause style="color:var(--terracota);font-weight:600">programá una pausa</a> y vuelve sola.',
+    html: `<div class="brd"><ul class="brd-list"><li>Deja de figurar en la app y no recibe más canjes.</li><li>Se eliminan sus datos, fotos y logo, y el acceso de sus encargados.</li><li>Tu cuenta y tus otras sucursales siguen igual.</li></ul><p class="brd-warn"><b>Es definitivo.</b> Si más adelante la querés volver a sumar, la cargás de nuevo con "+ Sucursal".</p></div>`,
     word: 'BAJA', ok: 'Dar de baja la sucursal', danger: true,
     onOk: async () => {
       if (!api.live) { toast('Baja de sucursal (simulado)'); return; }
