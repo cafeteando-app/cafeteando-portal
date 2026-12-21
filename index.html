@@ -4468,10 +4468,11 @@ const REP_MENU = [
 
 api.adminReportNetwork = (days, exTest) => api._rpc('admin_report_network', { p_days: days, p_exclude_test: exTest });
 const redIso = (d) => { const t = new Date(d.getTime() - 3 * 36e5); return t.toISOString().slice(0, 10); }; /* fecha de hoy en Argentina */
-function redRange() {
-  if (redMode === 'all') return { from: null, to: null };
-  if (redMode === 'custom' && redFrom && redTo) return redFrom <= redTo ? { from: redFrom, to: redTo } : { from: redTo, to: redFrom };
-  const n = redMode === '7' ? 7 : 30, to = redIso(new Date());
+function redRange(mode, from, to0) {
+  if (mode === undefined) { mode = redMode; from = redFrom; to0 = redTo; }
+  if (mode === 'all') return { from: null, to: null };
+  if (mode === 'custom' && from && to0) return from <= to0 ? { from, to: to0 } : { from: to0, to: from };
+  const n = mode === '7' ? 7 : 30, to = redIso(new Date());
   return { from: new Date(Date.parse(to + 'T12:00:00Z') - (n - 1) * 864e5).toISOString().slice(0, 10), to };
 }
 api.adminReportNetworkRange = (exTest) => { const r = redRange(); return api._rpc('admin_report_network_range', { p_from: r.from, p_to: r.to, p_exclude_test: exTest }); };
@@ -4486,10 +4487,13 @@ let grGrain = 'week';
 const grN = { day: 30, week: 12, month: 12 };
 api.adminReportWelcome = (days, exTest) => api._rpc('admin_report_welcome', { p_days: days, p_exclude_test: exTest });
 api.adminReportGrowth = () => api._rpc('admin_report_growth', { p_grain: grGrain, p_periods: grN[grGrain] });
-const REP_RPC = { red: 'adminReportNetworkRange', socios: 'adminReportMembers', alertas: 'adminReportAlerts', ranking: 'adminReportRanking', barrios: 'adminReportBarrios', ficha: 'adminReportCafe', membresias: 'adminReportMemberships', crecimiento: 'adminReportGrowth', bienvenida: 'adminReportWelcome' };
+/* Crecimiento: mismo selector de período que el Resumen de la red */
+let grMode = 'all', grFrom = '', grTo = '';
+api.adminReportGrowthRange = () => { const r = redRange(grMode, grFrom, grTo); return api._rpc('admin_report_growth_range', { p_from: r.from, p_to: r.to, p_grain: grGrain }); };
+const REP_RPC = { red: 'adminReportNetworkRange', socios: 'adminReportMembers', alertas: 'adminReportAlerts', ranking: 'adminReportRanking', barrios: 'adminReportBarrios', ficha: 'adminReportCafe', membresias: 'adminReportMemberships', crecimiento: 'adminReportGrowthRange', bienvenida: 'adminReportWelcome' };
 const repCurDays = () => (repView === 'alertas' ? alDays : repDays);
 
-function repKey() { if (repView === 'red') { const r = redRange(); return 'red|' + redMode + '|' + (r.from || '') + '|' + (r.to || '') + '|' + (repExTest ? 1 : 0); } return repView + '|' + repCurDays() + '|' + (repExTest ? 1 : 0) + (repView === 'ficha' ? '|' + (repCafe || 'auto') : '') + (repView === 'crecimiento' ? '|' + grGrain + '|' + grN[grGrain] : ''); }
+function repKey() { if (repView === 'red') { const r = redRange(); return 'red|' + redMode + '|' + (r.from || '') + '|' + (r.to || '') + '|' + (repExTest ? 1 : 0); } return repView + '|' + repCurDays() + '|' + (repExTest ? 1 : 0) + (repView === 'ficha' ? '|' + (repCafe || 'auto') : '') + (repView === 'crecimiento' ? (() => { const r = redRange(grMode, grFrom, grTo); return '|' + grGrain + '|' + grMode + '|' + (r.from || '') + '|' + (r.to || ''); })() : ''); }
 function repLoad(force) {
   const k = repKey();
   if (REP.loading[k] || (!force && REP.cache[k])) return;
@@ -4920,10 +4924,11 @@ function grDelta(cur, start) {
 }
 function repCrecimiento() {
   const k = repKey(), c = REP.cache[k];
-  repLoad(false);
+  if (!(grMode === 'custom' && !(grFrom && grTo))) repLoad(false);
   const gname = { day: 'Por día', week: 'Por semana', month: 'Por mes' };
   const controls = `<div class="rep-ctl"><div class="chips" role="group" aria-label="Ver">${Object.keys(gname).map((g) => `<button class="chip ${grGrain === g ? 'on' : ''}" data-grgrain="${g}" aria-pressed="${grGrain === g}">${gname[g]}</button>`).join('')}</div>
-    <div class="chips" role="group" aria-label="Período">${GR_OPTS[grGrain].map(([v, l]) => `<button class="chip ${grN[grGrain] === v ? 'on' : ''}" data-grn="${v}" aria-pressed="${grN[grGrain] === v}">${grGrain === 'week' ? 'Últimas' : 'Últimos'} ${l}</button>`).join('')}</div>
+    <div class="chips" role="group" aria-label="Período">${[['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['all', 'Desde el inicio'], ['custom', 'Elegir fechas']].map(([m, l]) => `<button class="chip ${grMode === m ? 'on' : ''}" data-grmode="${m}" aria-pressed="${grMode === m}">${l}</button>`).join('')}</div>
+    ${grMode === 'custom' ? (() => { const r = redRange(grMode, grFrom, grTo), t = redIso(new Date()); return `<div class="rep-dates"><label>Desde <input type="date" data-grfrom value="${esc(grFrom || r.from || '')}" max="${t}"></label><label>Hasta <input type="date" data-grto value="${esc(grTo || r.to || t)}" max="${t}"></label></div>`; })() : ''}
     <button class="btn sm sec" data-repreload>Actualizar</button></div>`;
   if (REP.error[k] && !c) return controls + `<div class="card"><p class="muted">${esc(REP.error[k])}</p></div>`;
   if (!c) return controls + '<div class="card"><p class="muted">Cargando el reporte…</p></div>';
@@ -4936,11 +4941,14 @@ function repCrecimiento() {
   const totDel = S.reduce((a, x) => a + Number(x.deleted || 0), 0);
   const totNewReg = S.reduce((a, x) => a + x.new_registered, 0), totNewMem = S.reduce((a, x) => a + x.new_members, 0), totLost = S.reduce((a, x) => a + x.lost_members, 0);
   const hasSplit = S.some((x) => x.cancelled_members != null), totCanc = S.reduce((a, x) => a + Number(x.cancelled_members || 0), 0), totFail = S.reduce((a, x) => a + Number(x.failed_members || 0), 0);
-  return controls + `<p class="hint rep-per">Desde ${grGrain === 'week' ? 'la semana del ' : grGrain === 'month' ? '' : 'el '}<b>${esc(grGrain === 'week' ? grLbl(f.start) : grLbl(f.start, true))}</b> hasta hoy.${grGrain === 'week' ? ' La última semana está en curso.' : grGrain === 'month' ? ' El último mes está en curso.' : ''}</p>
+  const yr = (x) => { const t = String(x).split('-'); return t[2] + '/' + t[1] + '/' + t[0].slice(2); };
+  const isToday = !R.to || R.to === R.today, endTxt = isToday ? 'a hoy' : `al <b>${yr(R.to)}</b>`;
+  const cut = grGrain !== 'day' && S.length > 1 ? ` Agrupado por ${unitTxt}: ${grGrain === 'week' ? 'la primera y la última semana pueden estar incompletas' : 'el primer y el último mes pueden estar incompletos'}.` : '';
+  return controls + `<p class="hint rep-per">${R.all ? 'Desde el inicio: ' : ''}del <b>${yr(R.from || f.start)}</b> ${endTxt}.${cut}</p>
   <div class="grid g4 rep-grid">
-    ${repCard('Usuarios registrados', repNum(NOW.registered), grDelta(l.registered, regStart) + repDelTxt(totDel))}
-    ${repCard('Socios con membresía activa', repNum(NOW.active), grDelta(l.active, actStart))}
-    ${repCard('En prueba con código', repNum(NOW.code_trial || 0), 'Prueba gratis de la app vigente, sin membresía')}
+    ${repCard('Usuarios registrados', repNum(isToday ? NOW.registered : l.registered), grDelta(l.registered, regStart) + repDelTxt(totDel))}
+    ${repCard('Socios con membresía activa', repNum(isToday ? NOW.active : l.active), grDelta(l.active, actStart))}
+    ${repCard('En prueba con código', repNum(isToday ? (NOW.code_trial || 0) : (l.code_trial || 0)), 'Prueba gratis de la app vigente, sin membresía')}
     ${repCard('Conversión a socio', conv.toLocaleString('es-AR') + '%', 'Registrados que hoy tienen la membresía activa')}
   </div>
   <div class="grid g2 rep-two">
@@ -4957,7 +4965,7 @@ function repCrecimiento() {
     ${repCard('Pagos rechazados', repNum(totFail), 'Se rechazó el cobro y todavía no se pudo cobrar. Si después cobra, deja de contarse')}
   </div>` : ''}
   <div class="card"><h2>Detalle por ${unitTxt}</h2>${repTable([grGrain === 'week' ? 'Semana del' : grGrain === 'month' ? 'Mes' : 'Día', 'Registrados', 'Nuevos registros', 'Cuentas borradas', 'Socios activos', 'En prueba con código', 'Altas'].concat(hasSplit ? ['Cancelaciones', 'Pagos rechazados'] : ['Bajas'], ['Conversión']),
-    S.slice().reverse().map((x) => `<tr><td><b>${esc(grLbl(x.start, grGrain === 'month'))}</b>${x === l && grGrain !== 'day' ? '<div class="hint">En curso</div>' : ''}</td><td>${repNum(x.registered)}</td><td>${x.new_registered ? '+' + repNum(x.new_registered) : '—'}</td><td>${x.deleted ? '−' + repNum(x.deleted) : '—'}</td><td><b>${repNum(x.active)}</b></td><td>${x.code_trial ? '<b>' + repNum(x.code_trial) + '</b>' : '—'}</td><td>${x.new_members ? '+' + repNum(x.new_members) : '—'}</td>${hasSplit ? `<td>${x.cancelled_members ? '−' + repNum(x.cancelled_members) : '—'}</td><td>${x.failed_members ? '−' + repNum(x.failed_members) : '—'}</td>` : `<td>${x.lost_members ? '−' + repNum(x.lost_members) : '—'}</td>`}<td>${x.registered ? (Math.round((x.active / x.registered) * 1000) / 10).toLocaleString('es-AR') + '%' : '—'}</td></tr>`))}</div>
+    S.slice().reverse().map((x) => `<tr><td><b>${esc(grLbl(x.start, grGrain === 'month'))}</b>${x === l && grGrain !== 'day' && isToday ? '<div class="hint">En curso</div>' : ''}</td><td>${repNum(x.registered)}</td><td>${x.new_registered ? '+' + repNum(x.new_registered) : '—'}</td><td>${x.deleted ? '−' + repNum(x.deleted) : '—'}</td><td><b>${repNum(x.active)}</b></td><td>${x.code_trial ? '<b>' + repNum(x.code_trial) + '</b>' : '—'}</td><td>${x.new_members ? '+' + repNum(x.new_members) : '—'}</td>${hasSplit ? `<td>${x.cancelled_members ? '−' + repNum(x.cancelled_members) : '—'}</td><td>${x.failed_members ? '−' + repNum(x.failed_members) : '—'}</td>` : `<td>${x.lost_members ? '−' + repNum(x.lost_members) : '—'}</td>`}<td>${x.registered ? (Math.round((x.active / x.registered) * 1000) / 10).toLocaleString('es-AR') + '%' : '—'}</td></tr>`))}</div>
   <p class="hint rep-note"><b>Cómo se calcula:</b> "Registrados" cuenta los usuarios de la app (no incluye cuentas de comercios ni cuentas borradas). "Cuentas borradas" son las que el usuario eliminó desde la app en ese período: solo se cuentan, sin guardar quién era (registro desde el 21/11/2026). "Socios con membresía activa" son los que tienen la membresía paga que se renueva, sin contar vitalicios ni a quienes cancelaron y todavía tienen días; la historia se arma con los avisos de Mercado Pago y, desde ahora, con una foto diaria. Una "alta" es cuando alguien pasa a tener la membresía activa (volver a cobrar después de un rechazo no es alta nueva). Las bajas se separan en "cancelaciones" (la persona canceló) y "pagos rechazados" (se rechazó el cobro y no se pudo cobrar después; Mercado Pago reintenta, y si cobra deja de contarse como baja, también hacia atrás). Los días se cuentan en hora de Argentina. Actualizado ${fmtDT(c.at)}.</p>`;
 }
 
@@ -5057,6 +5065,7 @@ document.addEventListener('click', (e) => {
   const rm = e.target.closest('[data-redmode]'); if (rm) { redMode = rm.dataset.redmode; if (redMode === 'custom' && !(redFrom && redTo)) { const t = redIso(new Date()); redTo = t; redFrom = new Date(Date.parse(t + 'T12:00:00Z') - 29 * 864e5).toISOString().slice(0, 10); } render(); return; }
   const gg = e.target.closest('[data-grgrain]'); if (gg) { grGrain = gg.dataset.grgrain; render(); return; }
   const gn = e.target.closest('[data-grn]'); if (gn) { grN[grGrain] = +gn.dataset.grn; render(); return; }
+  const gm = e.target.closest('[data-grmode]'); if (gm) { grMode = gm.dataset.grmode; if (grMode === '7' || (grMode === '30' && grGrain === 'month')) grGrain = 'day'; if (grMode === 'custom' && !(grFrom && grTo)) { const t = redIso(new Date()); grTo = t; grFrom = new Date(Date.parse(t + 'T12:00:00Z') - 29 * 864e5).toISOString().slice(0, 10); } render(); return; }
   const ad = e.target.closest('[data-aldays]'); if (ad) { alDays = +ad.dataset.aldays; render(); return; }
   const so = e.target.closest('[data-repsort]'); if (so) { const key = so.dataset.repsort; repSort = repSort.k === key ? { k: key, dir: -repSort.dir } : { k: key, dir: key === 'name' ? 1 : -1 }; render(); return; }
   const fi = e.target.closest('[data-repficha]'); if (fi) { repCafe = fi.dataset.repficha; repView = 'ficha'; render(); window.scrollTo(0, 0); return; }
@@ -5065,6 +5074,7 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('change', (e) => {
   if (e.target && e.target.matches && e.target.matches('[data-repex]')) { repExTest = e.target.checked; render(); }
+  if (e.target && e.target.matches && e.target.matches('[data-grfrom],[data-grto]')) { if (e.target.hasAttribute('data-grfrom')) grFrom = e.target.value; else grTo = e.target.value; render(); }
   if (e.target && e.target.matches && e.target.matches('[data-redfrom],[data-redto]')) { if (e.target.hasAttribute('data-redfrom')) redFrom = e.target.value; else redTo = e.target.value; render(); }
   if (e.target && e.target.matches && e.target.matches('[data-repcafe]')) { repCafe = e.target.value; render(); }
 });
@@ -5618,7 +5628,7 @@ function navSave() {
   if (view !== 'admin' || !navRestored) return;
   try {
     const s = { aview, sel: aview === 'det' ? sel : null };
-    if (typeof repView !== 'undefined') Object.assign(s, { repView, repDays, redMode, redFrom, redTo, alDays, repCafe, grGrain, grN: Object.assign({}, grN) });
+    if (typeof repView !== 'undefined') Object.assign(s, { repView, repDays, redMode, redFrom, redTo, grMode, grFrom, grTo, alDays, repCafe, grGrain, grN: Object.assign({}, grN) });
     sessionStorage.setItem(NAV_KEY, JSON.stringify(s));
   } catch (e) { /* sin almacenamiento: no pasa nada */ }
 }
@@ -5639,6 +5649,7 @@ function navRestore() {
     if (s.repDays) repDays = s.repDays;
     if (['7', '30', 'all', 'custom'].indexOf(s.redMode) >= 0) { redMode = s.redMode; redFrom = s.redFrom || ''; redTo = s.redTo || ''; }
     if (s.alDays) alDays = s.alDays;
+    if (['7', '30', 'all', 'custom'].indexOf(s.grMode) >= 0) { grMode = s.grMode; grFrom = s.grFrom || ''; grTo = s.grTo || ''; }
     if (typeof s.repCafe === 'string') repCafe = s.repCafe;
     if (s.grGrain && grN[s.grGrain] != null) grGrain = s.grGrain;
     if (s.grN) Object.keys(grN).forEach((k) => { if (+s.grN[k] > 0) grN[k] = +s.grN[k]; });
