@@ -1938,6 +1938,8 @@ select.pol-fixed:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fi
 
 .cod-tst{display:block;margin-top:6px;padding:0;border:0;background:none;color:var(--muted);font-size:12px;text-decoration:underline;cursor:pointer;text-align:left}
 .cod-tst:hover{color:var(--terracota)}
+.rep-dates{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.rep-dates label{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--muted)}.rep-dates input{padding:6px 8px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:13.5px;color:var(--ink);background:#fff}
+.rep-k .rep-d{font-weight:600}
 
 </style>
 </head>
@@ -4445,6 +4447,8 @@ document.addEventListener('input',e=>{const el=e.target;if(!el||!el.matches||!el
    Pestaña "Reportes" con un menú de exploraciones. La primera: "Resumen de la red".
    Datos: RPC admin_report_network(p_days, p_exclude_test). Fechas en hora de Argentina. */
 let repView = 'red', repDays = 30, repExTest = true;
+/* Resumen de la red: período propio (7 / 30 / desde el inicio / fechas elegidas) */
+let redMode = '30', redFrom = '', redTo = '';
 const REP = { cache: {}, loading: {}, error: {} };
 const REP_MENU = [
   ['red', 'Resumen de la red', 'Canjes, socios, ocupación de cupos e ingresos del período.', true],
@@ -4459,6 +4463,14 @@ const REP_MENU = [
 ];
 
 api.adminReportNetwork = (days, exTest) => api._rpc('admin_report_network', { p_days: days, p_exclude_test: exTest });
+const redIso = (d) => { const t = new Date(d.getTime() - 3 * 36e5); return t.toISOString().slice(0, 10); }; /* fecha de hoy en Argentina */
+function redRange() {
+  if (redMode === 'all') return { from: null, to: null };
+  if (redMode === 'custom' && redFrom && redTo) return redFrom <= redTo ? { from: redFrom, to: redTo } : { from: redTo, to: redFrom };
+  const n = redMode === '7' ? 7 : 30, to = redIso(new Date());
+  return { from: new Date(Date.parse(to + 'T12:00:00Z') - (n - 1) * 864e5).toISOString().slice(0, 10), to };
+}
+api.adminReportNetworkRange = (exTest) => { const r = redRange(); return api._rpc('admin_report_network_range', { p_from: r.from, p_to: r.to, p_exclude_test: exTest }); };
 api.adminReportMembers = (days, exTest) => api._rpc('admin_report_members', { p_days: days, p_exclude_test: exTest });
 api.adminReportAlerts = (days, exTest) => api._rpc('admin_report_alerts', { p_days: days, p_exclude_test: exTest });
 api.adminReportRanking = (days, exTest) => api._rpc('admin_report_ranking', { p_days: days, p_exclude_test: exTest });
@@ -4470,16 +4482,16 @@ let grGrain = 'week';
 const grN = { day: 30, week: 12, month: 12 };
 api.adminReportWelcome = (days, exTest) => api._rpc('admin_report_welcome', { p_days: days, p_exclude_test: exTest });
 api.adminReportGrowth = () => api._rpc('admin_report_growth', { p_grain: grGrain, p_periods: grN[grGrain] });
-const REP_RPC = { red: 'adminReportNetwork', socios: 'adminReportMembers', alertas: 'adminReportAlerts', ranking: 'adminReportRanking', barrios: 'adminReportBarrios', ficha: 'adminReportCafe', membresias: 'adminReportMemberships', crecimiento: 'adminReportGrowth', bienvenida: 'adminReportWelcome' };
+const REP_RPC = { red: 'adminReportNetworkRange', socios: 'adminReportMembers', alertas: 'adminReportAlerts', ranking: 'adminReportRanking', barrios: 'adminReportBarrios', ficha: 'adminReportCafe', membresias: 'adminReportMemberships', crecimiento: 'adminReportGrowth', bienvenida: 'adminReportWelcome' };
 const repCurDays = () => (repView === 'alertas' ? alDays : repDays);
 
-function repKey() { return repView + '|' + repCurDays() + '|' + (repExTest ? 1 : 0) + (repView === 'ficha' ? '|' + (repCafe || 'auto') : '') + (repView === 'crecimiento' ? '|' + grGrain + '|' + grN[grGrain] : ''); }
+function repKey() { if (repView === 'red') { const r = redRange(); return 'red|' + redMode + '|' + (r.from || '') + '|' + (r.to || '') + '|' + (repExTest ? 1 : 0); } return repView + '|' + repCurDays() + '|' + (repExTest ? 1 : 0) + (repView === 'ficha' ? '|' + (repCafe || 'auto') : '') + (repView === 'crecimiento' ? '|' + grGrain + '|' + grN[grGrain] : ''); }
 function repLoad(force) {
   const k = repKey();
   if (REP.loading[k] || (!force && REP.cache[k])) return;
   REP.loading[k] = true; REP.error[k] = null;
   const v = repView;
-  api[REP_RPC[repView] || 'adminReportNetwork'](repCurDays(), repExTest).then((r) => {
+  (v === 'red' ? api.adminReportNetworkRange(repExTest) : api[REP_RPC[repView] || 'adminReportNetwork'](repCurDays(), repExTest)).then((r) => {
     REP.loading[k] = false;
     if (r && r.ok) {
       REP.cache[k] = { data: r.data, at: Date.now() };
@@ -4501,6 +4513,20 @@ function repDelta(cur, prev, money) {
   const cls = p > 0 ? 'up' : p < 0 ? 'down' : '';
   const ar = p > 0 ? '▲' : p < 0 ? '▼' : '=';
   return `<span class="rep-d ${cls}">${ar} ${Math.abs(p)}% vs. período anterior (${money ? repMoney(prev) : repNum(prev)})</span>`;
+}
+/* variación de un porcentaje: en puntos */
+function repDeltaPts(cur, prev) {
+  cur = Number(cur || 0); prev = Number(prev || 0);
+  const d = Math.round((cur - prev) * 10) / 10, fmt = (x) => x.toLocaleString('es-AR', { maximumFractionDigits: 1 });
+  if (!d) return `<span class="rep-d">= igual que el período anterior (${fmt(prev)}%)</span>`;
+  return `<span class="rep-d ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${fmt(Math.abs(d))} punto${Math.abs(d) === 1 ? '' : 's'} vs. período anterior (${fmt(prev)}%)</span>`;
+}
+function repDeltaRatio(cur, prev) {
+  cur = Number(cur || 0); prev = Number(prev || 0);
+  if (!prev && !cur) return '<span class="rep-d">Sin movimiento en ambos períodos</span>';
+  if (!prev) return '<span class="rep-d up">Nuevo: el período anterior fue 0</span>';
+  const p = Math.round(((cur - prev) / prev) * 100);
+  return `<span class="rep-d ${p > 0 ? 'up' : p < 0 ? 'down' : ''}">${p > 0 ? '▲' : p < 0 ? '▼' : '='} ${Math.abs(p)}% vs. período anterior (${prev.toLocaleString('es-AR', { maximumFractionDigits: 1 })})</span>`;
 }
 function repCard(label, value, sub) {
   return `<div class="card rep-k"><div class="muted">${label}</div><div class="kpi">${value}</div><div class="hint">${sub || '&nbsp;'}</div></div>`;
@@ -4549,27 +4575,38 @@ function repDow(dow) {
   return `<div class="rep-dow">${L.map((l, i) => `<div class="rep-dr"><span>${l}</span><div class="rep-dt"><i style="width:${Math.round((D[i] / max) * 100)}%"></i></div><b>${D[i]}</b></div>`).join('')}</div>`;
 }
 
+function redControls() {
+  const opts = [['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['all', 'Desde el inicio'], ['custom', 'Elegir fechas']];
+  const r = redRange(), today = redIso(new Date());
+  const dates = redMode === 'custom' ? `<div class="rep-dates"><label>Desde <input type="date" data-redfrom value="${esc(redFrom || r.from || '')}" max="${today}"></label><label>Hasta <input type="date" data-redto value="${esc(redTo || r.to || today)}" max="${today}"></label></div>` : '';
+  return `<div class="rep-ctl"><div class="chips" role="group" aria-label="Período">${opts.map(([m, l]) => `<button class="chip ${redMode === m ? 'on' : ''}" data-redmode="${m}" aria-pressed="${redMode === m}">${l}</button>`).join('')}</div>${dates}
+    <label class="rep-chk"><input type="checkbox" data-repex ${repExTest ? 'checked' : ''}> Excluir locales de prueba</label>
+    <button class="btn sm sec" data-repreload>Actualizar</button></div>`;
+}
 function repRed() {
   const k = repKey(), c = REP.cache[k];
+  const controls = redControls();
+  if (redMode === 'custom' && !(redFrom && redTo)) return controls + '<div class="card"><p class="muted">Elegí la fecha de inicio y la de fin.</p></div>';
   repLoad(false);
-  const controls = repControls();
   if (REP.error[k] && !c) return controls + `<div class="card"><p class="muted">${esc(REP.error[k])}</p></div>`;
   if (!c) return controls + '<div class="card"><p class="muted">Cargando el reporte…</p></div>';
-  const R = c.data, C = R.cur || {}, P = R.prev || {}, S = R.snap || {};
+  const R = c.data, C = R.cur || {}, P = R.prev || {}, S = R.snap || {}, cmp = !R.all;
   const redM = C.red_members != null ? C.red_members : C.redemptions, redW = Number(C.red_welcome || 0);
-  const perMember = C.members ? (redM / C.members) : 0;
-  const occRaw = C.offered ? (C.red_visible / C.offered) * 100 : 0;
+  const perMember = C.members ? (redM / C.members) : 0, perMemberP = P.members ? (P.red_members / P.members) : 0;
+  const occRaw = C.offered ? (C.red_visible / C.offered) * 100 : 0, occP = P.offered ? (P.red_visible / P.offered) * 100 : 0;
   const occ = occRaw && occRaw < 1 ? occRaw.toLocaleString('es-AR', { maximumFractionDigits: 2 }) : (Math.round(occRaw * 10) / 10).toLocaleString('es-AR');
-  return controls + `<p class="hint rep-per">Del <b>${repDate(R.from)}</b> al <b>${repDate(R.to)}</b> · comparado con el ${repDate(R.prev_from)} al ${repDate(R.prev_to)}.${R.exclude_test ? ' No incluye locales de prueba.' : ''}</p>
+  const dl = (x) => (cmp ? '<br>' + x : '');
+  const yr = (s) => { const t = String(s).split('-'); return t[2] + '/' + t[1] + '/' + t[0].slice(2); };
+  const per = cmp ? `Del <b>${yr(R.from)}</b> al <b>${yr(R.to)}</b> (${R.days} día${R.days === 1 ? '' : 's'}) · comparado con el ${yr(R.prev_from)} al ${yr(R.prev_to)}.` : `Desde el inicio: del <b>${yr(R.from)}</b> al <b>${yr(R.to)}</b> (${R.days} días). Sin comparación.`;
+  return controls + `<p class="hint rep-per">${per}${R.exclude_test ? ' No incluye locales de prueba.' : ''}</p>
   <div class="grid g3 rep-grid">
-    ${repCard('Canjes', repNum(C.redemptions), `${repNum(redM)} de socios · ${repNum(redW)} de bienvenida<br>${repDelta(C.redemptions, P.redemptions)}`)}
-    ${repCard('Socios que canjearon', repNum(C.members), `${C.welcome_users ? `+ ${repNum(C.welcome_users)} persona${C.welcome_users === 1 ? '' : 's'} con café de bienvenida<br>` : ''}${repDelta(C.members, P.members)}`)}
-    ${repCard('Canjes por socio', perMember ? perMember.toLocaleString('es-AR', { maximumFractionDigits: 1 }) : '0', `Canjes de socios en el período (máximo posible: ${R.days}, 1 por día)`)}
-    ${repCard('Ocupación de cupos', occ + '%', `${repNum(C.red_visible)} canje${C.red_visible === 1 ? '' : 's'} sobre ${repNum(C.offered)} cupos ofrecidos`)}
-    ${repCard('Locales con canjes', repNum(C.cafes_with), `De ${repNum(S.visible_cafes)} visibles hoy · ${repDelta(C.cafes_with, P.cafes_with)}`)}
-    ${repCard('Ingresos', repMoney(C.revenue), `${repNum(C.payments)} pago${C.payments === 1 ? '' : 's'} aprobado${C.payments === 1 ? '' : 's'} · ${repDelta(C.revenue, P.revenue, true)}`)}
+    ${repCard('Canjes', repNum(C.redemptions), `${repNum(redM)} de socios · ${repNum(redW)} de bienvenida${dl(repDelta(C.redemptions, P.redemptions))}`)}
+    ${repCard('Socios que canjearon', repNum(C.members), `${C.welcome_users ? `+ ${repNum(C.welcome_users)} persona${C.welcome_users === 1 ? '' : 's'} con café de bienvenida` : 'Socios distintos con al menos un canje'}${dl(repDelta(C.members, P.members))}`)}
+    ${repCard('Canjes por socio', perMember ? perMember.toLocaleString('es-AR', { maximumFractionDigits: 1 }) : '0', `Canjes de socios en el período (máximo posible: ${R.days}, 1 por día)${dl(repDeltaRatio(Math.round(perMember * 10) / 10, Math.round(perMemberP * 10) / 10))}`)}
+    ${repCard('Ocupación de cupos', occ + '%', `${repNum(C.red_visible)} canje${C.red_visible === 1 ? '' : 's'} sobre ${repNum(C.offered)} cupos ofrecidos${dl(repDeltaPts(occRaw, occP))}`)}
+    ${repCard('Locales con canjes', repNum(C.cafes_with), `De ${repNum(S.visible_cafes)} visibles hoy${dl(repDelta(C.cafes_with, P.cafes_with))}`)}
+    ${repCard('Ingresos', repMoney(C.revenue), `${repNum(C.payments)} pago${C.payments === 1 ? '' : 's'} aprobado${C.payments === 1 ? '' : 's'}${dl(repDelta(C.revenue, P.revenue, true))}`)}
   </div>
-  <div class="card"><h2>Canjes por día</h2>${repBars(R.series, R.det || {})}</div>
   <div class="grid g2 rep-two">
     <div class="card" style="margin:0"><h2>Canjes por día de la semana</h2>${repDow(R.dow)}</div>
     <div class="card" style="margin:0"><h2>Hoy en la red</h2><ul class="rep-snap">
@@ -4581,7 +4618,7 @@ function repRed() {
       <li><span>Usuarios registrados en la app</span><b>${repNum(S.registered_users)}</b></li>
     </ul></div>
   </div>
-  <p class="hint rep-note"><b>Cómo se calcula:</b> los días se cuentan en hora de Argentina. La ocupación compara los canjes en locales visibles con los cupos que ofrecieron los días que abren según su horario (no descuenta cierres especiales). Los ingresos suman los pagos aprobados del período. "Canjes" incluye los de socios y los cafés de bienvenida (el café de regalo de quien todavía no es socio); "Socios que canjearon" y "Canjes por socio" cuentan solo canjes de socios. Actualizado ${fmtDT(c.at)}.</p>`;
+  <p class="hint rep-note"><b>Cómo se calcula:</b> los días se cuentan en hora de Argentina. La ocupación compara los canjes en locales visibles con los cupos que ofrecieron los días que abren según su horario (no descuenta cierres especiales). Los ingresos suman los pagos aprobados del período. Debajo de cada número, en verde o rojo, la variación contra el período anterior del mismo largo (en "Desde el inicio" no hay comparación). "Canjes" incluye los de socios y los cafés de bienvenida (el café de regalo de quien todavía no es socio); "Socios que canjearon" y "Canjes por socio" cuentan solo canjes de socios. Actualizado ${fmtDT(c.at)}.</p>`;
 }
 
 function repControls() {
@@ -4994,6 +5031,7 @@ function liveReportes() {
 document.addEventListener('click', (e) => {
   const v = e.target.closest('[data-repv]'); if (v) { repView = v.dataset.repv; render(); return; }
   const d = e.target.closest('[data-repdays]'); if (d) { repDays = +d.dataset.repdays; render(); return; }
+  const rm = e.target.closest('[data-redmode]'); if (rm) { redMode = rm.dataset.redmode; if (redMode === 'custom' && !(redFrom && redTo)) { const t = redIso(new Date()); redTo = t; redFrom = new Date(Date.parse(t + 'T12:00:00Z') - 29 * 864e5).toISOString().slice(0, 10); } render(); return; }
   const gg = e.target.closest('[data-grgrain]'); if (gg) { grGrain = gg.dataset.grgrain; render(); return; }
   const gn = e.target.closest('[data-grn]'); if (gn) { grN[grGrain] = +gn.dataset.grn; render(); return; }
   const ad = e.target.closest('[data-aldays]'); if (ad) { alDays = +ad.dataset.aldays; render(); return; }
@@ -5004,6 +5042,7 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('change', (e) => {
   if (e.target && e.target.matches && e.target.matches('[data-repex]')) { repExTest = e.target.checked; render(); }
+  if (e.target && e.target.matches && e.target.matches('[data-redfrom],[data-redto]')) { if (e.target.hasAttribute('data-redfrom')) redFrom = e.target.value; else redTo = e.target.value; render(); }
   if (e.target && e.target.matches && e.target.matches('[data-repcafe]')) { repCafe = e.target.value; render(); }
 });
 
@@ -5556,7 +5595,7 @@ function navSave() {
   if (view !== 'admin' || !navRestored) return;
   try {
     const s = { aview, sel: aview === 'det' ? sel : null };
-    if (typeof repView !== 'undefined') Object.assign(s, { repView, repDays, alDays, repCafe, grGrain, grN: Object.assign({}, grN) });
+    if (typeof repView !== 'undefined') Object.assign(s, { repView, repDays, redMode, redFrom, redTo, alDays, repCafe, grGrain, grN: Object.assign({}, grN) });
     sessionStorage.setItem(NAV_KEY, JSON.stringify(s));
   } catch (e) { /* sin almacenamiento: no pasa nada */ }
 }
@@ -5575,6 +5614,7 @@ function navRestore() {
   if (typeof repView !== 'undefined') {
     if (typeof REP_MENU !== 'undefined' && REP_MENU.some((m) => m[0] === s.repView)) repView = s.repView;
     if (s.repDays) repDays = s.repDays;
+    if (['7', '30', 'all', 'custom'].indexOf(s.redMode) >= 0) { redMode = s.redMode; redFrom = s.redFrom || ''; redTo = s.redTo || ''; }
     if (s.alDays) alDays = s.alDays;
     if (typeof s.repCafe === 'string') repCafe = s.repCafe;
     if (s.grGrain && grN[s.grGrain] != null) grGrain = s.grGrain;
