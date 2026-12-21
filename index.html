@@ -7474,8 +7474,8 @@ function brDelAsk(i) {
   confirmModal({
     icon: '<img src="assets/mascota-oscura.png" alt="">',
     title: `¿Dar de baja ${nom}?`,
-    text: '¿Es algo temporal? Mejor <a href="#" data-baja-pause style="color:var(--terracota);font-weight:600">programá una pausa</a>.',
-    html: `<div class="brd"><ul class="brd-list"><li>Deja de figurar en la app y no recibe más canjes.</li><li>Se eliminan sus datos, fotos y logo, y el acceso de sus encargados.</li><li>Tu cuenta y tus otras sucursales siguen igual.</li></ul><p class="brd-warn"><b>Es definitivo.</b> Si más adelante la querés volver a sumar, la cargás de nuevo con "+ Sucursal".</p></div>`,
+    text: 'La sucursal deja de figurar en la app y no recibe más canjes. Se eliminan sus datos, fotos y logo, y el acceso de sus encargados. Tu cuenta y tus otras sucursales siguen igual.',
+    html: `<div class="brd"><p class="brd-warn"><b>Es definitivo.</b> Si más adelante la querés volver a sumar, la cargás de nuevo con "+ Sucursal".</p><p class="brd-pause">¿Es algo temporal?<br>Mejor <a href="#" data-baja-pause>programá una pausa</a>.</p></div>`,
     word: 'BAJA', ok: 'Dar de baja la sucursal', danger: true,
     onOk: async () => {
       if (!api.live) { toast('Baja de sucursal (simulado)'); return; }
