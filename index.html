@@ -1945,6 +1945,7 @@ select.pol-fixed:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fi
 .grid.rep-grid{gap:14px}.rep-chart{margin-bottom:16px}
 .main .grid.rep-grid>.card.rep-k{margin:0}
 .rngs .rng-add{align-self:flex-start;background:none;border:0;padding:0;color:var(--terracota);font:inherit;font-size:13px;font-weight:600;cursor:pointer}.rngs .rng-add:hover{text-decoration:underline}.rngs>small.err{display:block}.rng.m{flex-wrap:nowrap}.rng.m select{width:96px}
+.brdel-row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}.brdel-row span{display:flex;flex-direction:column;gap:2px;min-width:0}.brdel-row small{color:var(--muted);font-size:13px}
 
 </style>
 </head>
@@ -3590,6 +3591,7 @@ const rpcErr = (e) => {
     ALREADY_CLAIMED: 'Ese local ya fue reclamado.', INVALID_EMAIL: 'El email no es válido.', MIN_RANGE: 'El mínimo de la excepción tiene que ser entre 1 y 3 (el mínimo general es 4).', CANNOT_REMOVE_SELF: 'No podés quitarte a vos mismo.', NOT_PENDING: 'Esa solicitud ya no está pendiente.',
     CLOSURE_RANGE: 'La fecha "Hasta" no puede ser anterior a "Desde".', CLOSURE_PAST: 'Ese período ya pasó. Elegí fechas de hoy en adelante.', CLOSURE_TOO_LONG: 'Un cierre no puede durar más de un año.', CLOSURE_LIMIT: 'Llegaste al máximo de 20 cierres. Quitá alguno que ya no uses.', CLOSURE_OVERLAP: 'Ese período se superpone con otro cierre ya cargado.',
     CONTRACT_VERSION: 'Escribí un número de versión (por ejemplo 2.5).', CONTRACT_SUMMARY: 'Contá en una línea qué cambió.', CONTRACT_BODY: 'El texto del contrato está vacío o es muy corto.', CONTRACT_EXISTS: 'Esa versión ya existe. Usá otro número.',
+    LAST_BRANCH: 'Es tu única sucursal. Para irte de Cafeteando usá "Eliminar mi cuenta y mis datos".',
     ALREADY_SENT: 'Ya le mandamos un mail en los últimos 3 días.', NOT_CONFIRMED: 'El comercio no confirmó su mail.',
     STAFF_BRANCH_NOT_APPROVED: 'Podés sumar encargados cuando esta sucursal esté aprobada.', STAFF_NAME_REQUIRED: 'Escribí el nombre del encargado.',
     STAFF_SELF: 'Ese es tu propio email. Para el encargado usá otro.', STAFF_LIMIT: 'Llegaste al máximo de 5 encargados para esta sucursal.',
@@ -7433,6 +7435,70 @@ function splitCheck() {
 (function () {
   const render0 = render;
   render = function () { render0.apply(this, arguments); try { splitCheck(); } catch (e) { /* */ } };
+})();
+
+</script>
+<script>
+/* ===== Dar de baja una sucursal (21/12) =====
+   En Mi cuenta, si la cuenta tiene 2 o más sucursales: tarjeta "Sucursales" con "Dar de baja" en cada una
+   (RPC delete_my_branch). La última no se puede dar de baja: para eso está "Eliminar mi cuenta".
+   Llave: app_config.branch_delete_feature ('on' = todos) o branch_delete_preview_emails (RPC branch_delete_enabled). */
+window.__brDel = !api.live;
+let brDelUid = null, brDelBusy = false;
+function brDelCheck() {
+  if (!api.live || brDelBusy || typeof api.user !== 'function') return;
+  const u = api.user(), uid = u && u.id;
+  if (!uid || uid === brDelUid) return;
+  brDelBusy = true;
+  api._rpc('branch_delete_enabled', {}).then((r) => {
+    brDelBusy = false;
+    if (!r || !r.ok) return;
+    brDelUid = uid;
+    const on = r.data === true;
+    if (on !== window.__brDel) { window.__brDel = on; try { render(); } catch (e) { /* */ } }
+  }).catch(() => { brDelBusy = false; });
+}
+
+const BRDEL_ST = { aprobado: 'Aprobada', pendiente: 'En revisión', correccion: 'Con cambios pedidos', borrador: 'Sin enviar' };
+function brDelCard() {
+  if (!window.__brDel || !Array.isArray(locals) || locals.length < 2) return '';
+  return `<div class="card brdel"><h2>Sucursales</h2><p class="muted" style="margin:4px 0 12px">Si cerraste una sucursal, podés darla de baja sin eliminar tu cuenta. Las demás siguen igual.</p>
+  ${locals.map((l, i) => { const t = l.name || l.addr || 'Sucursal'; return `<div class="brdel-row"><span><b>${esc(t)}</b><small>${esc([l.addr !== t ? l.addr : '', l.barrio].filter(Boolean).join(' · '))}${l.snap && BRDEL_ST[l.snap.status] ? ' · ' + BRDEL_ST[l.snap.status] : ''}</small></span><button class="btn sec sm" data-brdel="${i}">Dar de baja</button></div>`; }).join('')}</div>`;
+}
+
+function brDelAsk(i) {
+  const l = locals[i]; if (!l) return;
+  const nom = esc(l.name || l.addr || 'esta sucursal');
+  confirmModal({
+    title: `¿Dar de baja ${nom}?`,
+    text: 'Antes de seguir, tené en cuenta lo que pasa:',
+    html: `<div class="bj"><div class="bj-b"><b>Lo que pasa con esta sucursal</b><ul><li>Deja de figurar en la app y no recibe más canjes.</li><li>Se eliminan sus datos, fotos y logo, y el acceso de sus encargados.</li></ul></div><div class="bj-b"><b>Lo que sigue igual</b><ul><li>Tu cuenta y tus otras sucursales.</li></ul></div><p class="bj-warn"><b>Es definitivo:</b> no se puede deshacer. Si más adelante la querés volver a sumar, la cargás de nuevo con "+ Sucursal".</p><p class="bj-pause">¿Es algo temporal? Mejor <a href="#" data-baja-pause>programá una pausa</a> y vuelve sola.</p></div>`,
+    word: 'BAJA', ok: 'Dar de baja la sucursal', danger: true,
+    onOk: async () => {
+      if (!api.live) { toast('Baja de sucursal (simulado)'); return; }
+      toast('Dando de baja la sucursal…');
+      const r = await api._rpc('delete_my_branch', { p_request: l.rid });
+      if (!r.ok) { toast(r.error); return; }
+      try { if (localStorage.getItem('pc_cur_req') === l.rid) localStorage.removeItem('pc_cur_req'); } catch (e) { /* ok */ }
+      if (l.rid === liveReqId) liveReqId = null;
+      await liveAfterLogin(false);
+      mview = 'cuenta'; render();
+      toast('Listo, diste de baja la sucursal.');
+    },
+  });
+}
+
+(function () {
+  const cta = mCuenta;
+  mCuenta = function () {
+    const h = cta.apply(this, arguments), card = brDelCard();
+    if (!card) return h;
+    const k = h.lastIndexOf('<div class="card" style="border:1.5px solid var(--bad)">');
+    return k >= 0 ? h.slice(0, k) + card + h.slice(k) : h + card;
+  };
+  const render0 = render;
+  render = function () { render0.apply(this, arguments); try { brDelCheck(); } catch (e) { /* */ } };
+  document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-brdel]'); if (!b) return; ev.preventDefault(); brDelAsk(+b.dataset.brdel); });
 })();
 
 </script>
