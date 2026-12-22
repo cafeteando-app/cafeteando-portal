@@ -7571,12 +7571,12 @@ function cgChart(S) {
   const n = S.length; if (!n) return '';
   const sel = CG_SER.filter((s) => CG_SEL[s.k]);
   if (!sel.length) return '<p class="muted cg-empty">Elegí al menos una serie arriba para ver el gráfico.</p>';
-  const W = 760, L = 44, R = 46, PW = W - L - R;
+  const W = 1100, L = 44, R = 46, PW = W - L - R;
   const slot = PW / n, X = (i) => L + slot * i + slot / 2;
   const V = (s) => S.map((x) => Number(x[s.val] || 0));
   const right = sel.length > 1 && CG_SEL.reg ? ['reg'] : [];
   const leftS = sel.filter((s) => !right.includes(s.k)), rightS = sel.filter((s) => right.includes(s.k));
-  const T1 = 22, H1 = 210;
+  const T1 = 22, H1 = 170;
   // escala ajustada a lo que se ve: de un mínimo a un máximo "redondos" alrededor de los datos elegidos
   const rng = (vals) => { let lo = Math.min(...vals), hi = Math.max(...vals); if (hi === lo) { hi += 2; lo = Math.max(0, lo - 2); }
     const pad = (hi - lo) * 0.08, raw = (hi - lo + 2 * pad) / 4, p = Math.pow(10, Math.floor(Math.log10(Math.max(raw, 1e-9)))), f = raw / p;
