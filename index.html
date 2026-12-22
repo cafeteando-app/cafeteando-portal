@@ -4693,12 +4693,12 @@ function repRed() {
     <div class="card" style="margin:0"><h2>Hoy en la red</h2><ul class="rep-snap">
       <li><span>Locales visibles en la app</span><b>${repNum(S.visible_cafes)}</b></li>
       <li><span>Cupos de café por día</span><b>${repNum(S.daily_slots)}</b></li>
+      <li><span>Usuarios registrados en la app</span><b>${repNum(S.registered_users)}</b></li>
       <li><span>Socios con membresía activa</span><b>${repNum(S.active_members)}</b></li>
       ${S.cancelled_access != null ? `<li><span>Cancelaron (todavía con días vigentes)</span><b>${repNum(S.cancelled_access)}</b></li>` : ''}
       <li><span>Socios vitalicios</span><b>${repNum(S.lifetime_members)}</b></li>
       ${S.code_trial != null ? `<li><span>En prueba con código (sin membresía)</span><b>${repNum(S.code_trial)}</b></li>` : ''}
       ${S.access_total != null ? `<li class="rep-snap-tot"><span><b>Con acceso a la app hoy</b><span class="hint" style="display:block">Socios activos + cancelaron con días + vitalicios + prueba con código</span></span><b>${repNum(S.access_total)}</b></li>` : ''}
-      <li><span>Usuarios registrados en la app</span><b>${repNum(S.registered_users)}</b></li>
     </ul></div>
   </div>
   <p class="hint rep-note"><b>Cómo se calcula:</b> los días se cuentan en hora de Argentina. La ocupación compara los canjes en locales visibles con los cupos que ofrecieron los días que abren según su horario (no descuenta cierres especiales). Los ingresos suman los pagos aprobados del período. Debajo de cada número, en verde o rojo, la variación contra el período anterior del mismo largo (en "Desde el inicio" no hay comparación). "Canjes" incluye los de socios y los cafés de bienvenida (el café de regalo de quien todavía no es socio); "Socios que canjearon" y "Canjes por socio" cuentan solo canjes de socios. Actualizado ${fmtDT(c.at)}.</p>`;
