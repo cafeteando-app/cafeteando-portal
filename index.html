@@ -1955,6 +1955,11 @@ select.pol-fixed:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fi
 .tst-box summary{cursor:pointer;list-style:revert;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tst-box[open] summary{margin-bottom:12px}.tst-box{opacity:.92}
 .apv-logo{background:#fff}
 .gr-delta{margin-left:6px;font-size:12px;font-weight:600;white-space:nowrap}.gr-delta span+span{margin-left:5px}.gr-up{color:var(--ok)}.gr-dn{color:var(--bad)}
+.cg-wrap{position:relative}.cg-svg{margin-top:4px}.cg-hit{cursor:crosshair}.cg-dot{transition:r .12s}.cg-dot.on{r:5px}
+.cg-tip{white-space:normal;min-width:230px;max-width:300px;top:8px}.cg-tip .cg-r{display:flex;align-items:center;gap:6px;margin-top:4px}.cg-tip .cg-r b{display:inline;font-size:13px;margin-left:auto}.cg-tip i{display:inline-block;width:8px;height:8px;border-radius:2px;flex:none}
+.cg-tip .up{color:#8fd6a8;font-weight:700}.cg-tip .dn{color:#ff9d8f;font-weight:700}.cg-tip .cg-s{font-size:11px;color:#ffffffb3;margin-left:14px}
+.cg-tip .cg-mk{border-top:1px solid #ffffff2e;margin-top:7px;padding-top:6px;display:flex;flex-direction:column;gap:3px;font-size:11.5px}.cg-tip .cg-mk span{display:flex;align-items:center;gap:6px}
+.cg-leg{margin-top:10px}
 
 </style>
 </head>
@@ -7522,6 +7527,119 @@ function brDelAsk(i) {
   render = function () { render0.apply(this, arguments); try { brDelCheck(); } catch (e) { /* */ } };
   document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-brdel]'); if (!b) return; ev.preventDefault(); brDelAsk(+b.dataset.brdel); });
 })();
+
+</script>
+<script>
+/* ===== Reportes → Crecimiento v2 (22/12) =====
+   Un solo gráfico con eje de fechas compartido:
+   - arriba: líneas de socios activos y en prueba con código;
+   - medio: barras por período (altas y pruebas nuevas hacia arriba, cancelaciones y pagos rechazados hacia abajo);
+   - abajo: acciones de marketing como franjas con nombre, en el mismo eje.
+   Pasando el mouse (o tocando) por cualquier columna se ve todo junto, con las acciones vigentes ese día.
+   Reemplaza los 4 gráficos chicos y la leyenda numerada de acciones. */
+const CG_COL = { act: 'var(--ok)', trial: '#C08A1E', alta: 'var(--ok)', prueba: '#E0B04B', baja: 'var(--bad)' };
+const CG_CH = { instagram: '#C2577A', mail: '#3B6EA5', alianza: '#7A5BA6', sorteo: '#C08A1E', codigo: '#3E7D5A', prensa: '#5A4F48', evento: '#A96649', otro: '#8C8079' };
+
+function cgChart(S) {
+  const n = S.length; if (!n) return '';
+  const W = 760, L = 44, R = 16, PW = W - L - R;
+  const slot = PW / n, X = (i) => L + slot * i + slot / 2;
+  // panel 1: líneas
+  const T1 = 26, H1 = 200;
+  const act = S.map((x) => Number(x.active || 0)), tri = S.map((x) => Number(x.code_trial || 0));
+  const top = grNice(Math.max(...act, ...tri, 1));
+  const Y1 = (v) => T1 + H1 * (1 - v / top);
+  const grid1 = [0, 1, 2, 3, 4].map((k) => { const v = (top * k) / 4, y = Y1(v).toFixed(1); return `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L - 8}" y="${+y + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${repNum(Math.round(v))}</text>`; }).join('');
+  const line = (vals, color, w) => `<polyline points="${vals.map((v, i) => X(i).toFixed(1) + ',' + Y1(v).toFixed(1)).join(' ')}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const dots = (vals, color, k) => vals.map((v, i) => `<circle class="cg-dot" data-i="${i}" cx="${X(i).toFixed(1)}" cy="${Y1(v).toFixed(1)}" r="${n > 45 ? 0 : 2.6}" fill="#fff" stroke="${color}" stroke-width="1.8"/>`).join('');
+  const endLbl = (v, color, dy = 0) => `<text x="${(W - R + 4).toFixed(1)}" y="${(Y1(v) + 4 + dy).toFixed(1)}" font-size="12" font-weight="700" fill="${color}">${repNum(v)}</text>`;
+  // panel 2: barras divergentes
+  const T2 = T1 + H1 + 34, H2 = 110;
+  const up1 = S.map((x) => Number(x.new_members || 0)), up2 = S.map((x) => Number(x.new_code_trial || 0));
+  const dn = S.map((x) => Number(x.cancelled_members != null ? Number(x.cancelled_members || 0) + Number(x.failed_members || 0) : x.lost_members || 0));
+  const mUp = Math.max(1, ...up1, ...up2), mDn = Math.max(1, ...dn);
+  const zero = T2 + H2 * (mUp / (mUp + mDn)), sc = H2 / (mUp + mDn);
+  const bw = Math.max(2, Math.min(12, slot * 0.34));
+  const bars = S.map((x, i) => { const cx = X(i); let h = '';
+    if (up1[i]) h += `<rect x="${(cx - bw - 0.5).toFixed(1)}" y="${(zero - up1[i] * sc).toFixed(1)}" width="${bw.toFixed(1)}" height="${(up1[i] * sc).toFixed(1)}" rx="1.5" fill="${CG_COL.alta}"/>`;
+    if (up2[i]) h += `<rect x="${(cx + 0.5).toFixed(1)}" y="${(zero - up2[i] * sc).toFixed(1)}" width="${bw.toFixed(1)}" height="${(up2[i] * sc).toFixed(1)}" rx="1.5" fill="${CG_COL.prueba}"/>`;
+    if (dn[i]) h += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${zero.toFixed(1)}" width="${bw.toFixed(1)}" height="${(dn[i] * sc).toFixed(1)}" rx="1.5" fill="${CG_COL.baja}" opacity=".85"/>`;
+    return h; }).join('');
+  const grid2 = `<line x1="${L}" x2="${W - R}" y1="${zero.toFixed(1)}" y2="${zero.toFixed(1)}" stroke="var(--muted)" stroke-width="1"/><text x="${L - 8}" y="${(T2 + 9).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--muted)">+${repNum(mUp)}</text><text x="${L - 8}" y="${(T2 + H2).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--muted)">−${repNum(mDn)}</text>`;
+  // eje de fechas
+  const every = Math.max(1, Math.ceil(n / 10));
+  const xl = S.map((x, i) => ((i % every === 0 && (n - 1 - i) >= every / 2) || i === n - 1) ? `<text x="${X(i).toFixed(1)}" y="${(T2 + H2 + 18).toFixed(1)}" text-anchor="middle" font-size="11" fill="var(--muted)">${esc(grLbl(x.start))}</text>` : '').join('');
+  // panel 3: acciones de marketing
+  const st = S.map((x) => String(x.start).slice(0, 10));
+  const nx = (i) => { if (i + 1 < n) return st[i + 1]; const d = new Date(st[i] + 'T12:00:00'); if (grGrain === 'month') d.setMonth(d.getMonth() + 1); else d.setDate(d.getDate() + (grGrain === 'week' ? 7 : 1)); return mktIso(d); };
+  const bucket = (d) => { if (d < st[0]) return 0; for (let i = 0; i < n; i++) if (d >= st[i] && d < nx(i)) return i; return n - 1; };
+  const A = (typeof mktIn === 'function' && MKT.data) ? mktIn(st[0], nx(n - 1)) : [];
+  const T3 = T2 + H2 + 52, RH = 20;
+  const acts = A.map((a, k) => {
+    const i0 = bucket(String(a.starts_on).slice(0, 10)), i1 = bucket(mktEnd(a));
+    const x0 = L + slot * i0 + 1, x1 = L + slot * (i1 + 1) - 1, y = T3 + k * RH;
+    const col = CG_CH[mktChs(a.channel)[0]] || CG_CH.otro;
+    const before = String(a.starts_on).slice(0, 10) < st[0], open = !a.ends_on;
+    const tw = x1 - x0, inside = tw > 150;
+    const name = esc(a.name) + (open ? ' →' : '');
+    return `<g class="cg-act"><rect x="${x0.toFixed(1)}" y="${y + 3}" width="${Math.max(4, tw).toFixed(1)}" height="${RH - 6}" rx="${before ? 0 : 5}" fill="${col}" opacity=".85"/><text x="${(inside ? x0 + 7 : (x1 + 6 > W - 150 ? x0 - 6 : x1 + 6)).toFixed(1)}" y="${y + RH / 2 + 4}" font-size="11.5" font-weight="600" text-anchor="${inside || x1 + 6 <= W - 150 ? 'start' : 'end'}" fill="${inside ? '#fff' : 'var(--ink)'}">${name}</text><title>${esc(mktTxt(a))}${a.notes ? '\n' + esc(a.notes) : ''}</title></g>`;
+  }).join('');
+  const H = A.length ? T3 + A.length * RH + 6 : T2 + H2 + 26;
+  const mkHead = A.length ? `<text x="${L}" y="${T3 - 10}" font-size="11" font-weight="700" fill="var(--muted)" letter-spacing=".04em">ACCIONES DE MARKETING</text>` : '';
+  const sep = A.length ? `<line x1="${L}" x2="${W - R}" y1="${T3 - 4}" y2="${T3 - 4}" stroke="var(--line)"/>` : '';
+  // zonas para pasar el mouse (todo el alto)
+  const hits = S.map((x, i) => `<rect class="cg-hit" data-i="${i}" x="${(L + slot * i).toFixed(1)}" y="${T1 - 6}" width="${slot.toFixed(1)}" height="${(H - T1 + 6).toFixed(1)}" fill="transparent"/>`).join('');
+  CG_LAST = { S, A, st, nx, bucket };
+  return `<div class="cg-wrap" data-w="${W}"><svg class="gr-svg cg-svg" viewBox="0 0 ${W + 30} ${H}" role="img" aria-label="Evolución de socios, pruebas y acciones de marketing">
+    ${grid1}<line class="cg-guide" x1="0" x2="0" y1="${T1 - 6}" y2="${H}" stroke="var(--espresso)" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>
+    ${line(tri, CG_COL.trial, 2.2)}${line(act, CG_COL.act, 2.8)}${dots(tri, CG_COL.trial)}${dots(act, CG_COL.act)}${endLbl(act[n - 1], CG_COL.act)}${endLbl(tri[n - 1], CG_COL.trial, Math.abs(Y1(tri[n - 1]) - Y1(act[n - 1])) < 14 ? (tri[n - 1] <= act[n - 1] ? 14 : -14) : 0)}
+    ${grid2}${bars}${xl}${sep}${mkHead}${acts}${hits}</svg><div class="gr-tip cg-tip" role="status" aria-live="polite"></div></div>
+  <div class="gr-leg cg-leg"><span><i style="background:${CG_COL.act}"></i>Socios activos</span><span><i style="background:${CG_COL.trial}"></i>En prueba con código</span><span><i style="background:${CG_COL.alta}"></i>Altas</span><span><i style="background:${CG_COL.prueba}"></i>Pruebas nuevas</span><span><i style="background:${CG_COL.baja}"></i>Cancelaciones y pagos rechazados</span></div>`;
+}
+let CG_LAST = null;
+
+function cgShow(hit) {
+  const wrap = hit.closest('.cg-wrap'); if (!wrap || !CG_LAST) return;
+  const i = +hit.dataset.i, { S, A, st, nx } = CG_LAST, x = S[i]; if (!x) return;
+  const svg = wrap.querySelector('svg'), tip = wrap.querySelector('.cg-tip'), g = wrap.querySelector('.cg-guide');
+  const vb = svg.viewBox.baseVal, sx = svg.clientWidth / vb.width;
+  const cx = +hit.getAttribute('x') + +hit.getAttribute('width') / 2;
+  g.setAttribute('x1', cx); g.setAttribute('x2', cx); g.setAttribute('opacity', '.5');
+  wrap.querySelectorAll('.cg-dot').forEach((d) => d.classList.toggle('on', d.dataset.i === String(i)));
+  const canc = Number(x.cancelled_members != null ? x.cancelled_members : x.lost_members || 0), fail = Number(x.failed_members || 0);
+  const dd = (u, d) => `${u ? ` <span class="up">+${repNum(u)}</span>` : ''}${d ? ` <span class="dn">−${repNum(d)}</span>` : ''}`;
+  const on = A.filter((a) => String(a.starts_on).slice(0, 10) < nx(i) && mktEnd(a) >= st[i]);
+  tip.innerHTML = `<small>${esc(grLbl(x.start, true))}${i === S.length - 1 && grGrain !== 'day' ? ' (en curso)' : ''}</small>
+    <div class="cg-r"><i style="background:${CG_COL.act}"></i>Socios activos <b>${repNum(x.active)}</b>${dd(x.new_members, canc + fail)}</div>
+    ${fail ? `<div class="cg-s">${canc ? repNum(canc) + ' cancelaron · ' : ''}${repNum(fail)} pago${fail === 1 ? '' : 's'} rechazado${fail === 1 ? '' : 's'}</div>` : ''}
+    <div class="cg-r"><i style="background:${CG_COL.trial}"></i>En prueba con código <b>${repNum(x.code_trial || 0)}</b>${dd(x.new_code_trial, 0)}</div>
+    <div class="cg-r"><i style="background:var(--terracota-claro)"></i>Registros nuevos <b>${repNum(x.new_registered || 0)}</b></div>
+    ${on.length ? `<div class="cg-mk">${on.map((a) => `<span><i style="background:${CG_CH[mktChs(a.channel)[0]] || CG_CH.otro}"></i>${esc(a.name)}</span>`).join('')}</div>` : ''}`;
+  tip.style.display = 'block';
+  const tw = tip.offsetWidth, px = cx * sx;
+  tip.style.left = (px + 14 + tw > svg.clientWidth ? Math.max(0, px - tw - 14) : px + 14) + 'px';
+  tip.style.top = '8px';
+}
+document.addEventListener('mouseover', (e) => { const h = e.target.closest && e.target.closest('.cg-hit'); if (h) cgShow(h); });
+document.addEventListener('click', (e) => { const h = e.target.closest && e.target.closest('.cg-hit'); if (h) cgShow(h); });
+document.addEventListener('mouseleave', (e) => { if (e.target && e.target.classList && e.target.classList.contains('cg-wrap')) { const t = e.target.querySelector('.cg-tip'), g = e.target.querySelector('.cg-guide'); if (t) t.style.display = 'none'; if (g) g.setAttribute('opacity', '0'); } }, true);
+
+const _cgRepCrec = repCrecimiento;
+repCrecimiento = function () {
+  let h = _cgRepCrec();
+  const c = REP.cache[repKey()], S = (c && c.data && c.data.series) || [];
+  if (!S.length) return h;
+  // saca los 4 gráficos chicos y la leyenda numerada de acciones
+  const a = h.indexOf('<div class="grid g2 rep-two">');
+  let b = h.indexOf('<div class="grid g3 rep-grid">', a);
+  if (b < 0) b = h.indexOf('<div class="card mk-card">', a);
+  if (b < 0) b = h.indexOf('<div class="card"><h2>Detalle por', a);
+  if (a < 0 || b < 0) return h;
+  h = h.replace(/<div class="card mk-card">[\s\S]*?<\/div><\/div>(?=<div class="card"><h2>Detalle por)/, '');
+  const unitTxt = { day: 'día', week: 'semana', month: 'mes' }[grGrain];
+  const card = `<div class="card cg-card"><h2>Evolución por ${unitTxt}</h2><p class="hint">Pasá el mouse (o tocá) una columna para ver el detalle de ese ${unitTxt} y las acciones de marketing que estaban corriendo.</p>${cgChart(S)}</div>`;
+  return h.slice(0, a) + card + h.slice(b);
+};
 
 </script>
 </body>
