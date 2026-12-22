@@ -1955,6 +1955,25 @@ select.pol-fixed:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fi
 .tst-box summary{cursor:pointer;list-style:revert;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tst-box[open] summary{margin-bottom:12px}.tst-box{opacity:.92}
 .apv-logo{background:#fff}
 .gr-delta{margin-left:6px;font-size:12px;font-weight:600;white-space:nowrap}.gr-delta span+span{margin-left:5px}.gr-up{color:var(--ok)}.gr-dn{color:var(--bad)}
+.cg-wrap{position:relative}.cg-svg{margin-top:4px}.cg-hit{cursor:crosshair}.cg-dot{transition:r .12s}.cg-dot.on{r:5px}
+.cg-tip{white-space:normal;min-width:230px;max-width:300px;top:8px}.cg-tip .cg-r{display:flex;align-items:center;gap:6px;margin-top:4px}.cg-tip .cg-r b{display:inline;font-size:13px;margin-left:auto}.cg-tip i{display:inline-block;width:8px;height:8px;border-radius:2px;flex:none}
+.cg-tip .up{color:#8fd6a8;font-weight:700}.cg-tip .dn{color:#ff9d8f;font-weight:700}.cg-tip .cg-s{font-size:11px;color:#ffffffb3;margin-left:14px}
+.cg-tip .cg-mk{border-top:1px solid #ffffff2e;margin-top:7px;padding-top:6px;display:flex;flex-direction:column;gap:3px;font-size:11.5px}.cg-tip .cg-mk span{display:flex;align-items:center;gap:6px}
+.cg-leg{margin-top:10px}
+.cg-card:fullscreen,.cg-card.cg-max{background:var(--blanco);padding:28px 36px;overflow:auto;border-radius:0}
+.cg-card.cg-max{position:fixed;inset:0;z-index:1000;margin:0}
+.cg-card:fullscreen .cg-svg,.cg-card.cg-max .cg-svg{max-height:calc(100vh - 190px);width:100%}
+.cg-card:fullscreen .cg-tip,.cg-card.cg-max .cg-tip{font-size:13px}
+.cg-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.cg-head h2{margin-bottom:2px}
+.cg-full{flex:none;width:32px;height:32px;min-height:32px!important;padding:0;display:grid;place-items:center;border:1.5px solid var(--line);border-radius:8px;background:var(--crema-clara);color:var(--muted);cursor:pointer}
+.cg-full:hover{border-color:var(--terracota);color:var(--terracota)}
+.cg-chips{margin:10px 0 2px;display:flex;gap:8px;flex-wrap:wrap}.cg-chip{display:inline-flex;align-items:center;gap:7px}
+.cg-chip i{width:10px;height:10px;border-radius:50%;border:2px solid var(--c);background:transparent}.cg-chip.on{background:var(--crema);color:var(--ink);border-color:var(--c)}.cg-chip.on i{background:var(--c)}
+.cg-mktg{display:inline-flex;align-items:center;gap:10px;margin-top:14px;font-size:13px;font-weight:600;cursor:pointer;user-select:none}
+.cg-mktg input{position:absolute;opacity:0;width:0;height:0}.cg-sw{width:34px;height:20px;border-radius:99px;background:var(--line);position:relative;transition:background .15s;flex:none}
+.cg-sw:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
+.cg-mktg input:checked+.cg-sw{background:var(--terracota)}.cg-mktg input:checked+.cg-sw:after{left:16px}.cg-mktg input:focus-visible+.cg-sw{outline:2px solid var(--terracota);outline-offset:2px}
+.cg-tip .cg-r.off{opacity:.45}.cg-tip .cg-mk em{font-style:normal;color:var(--terracota-claro);font-size:11px}.cg-empty{padding:30px 0;text-align:center}
 
 </style>
 </head>
@@ -7522,6 +7541,145 @@ function brDelAsk(i) {
   render = function () { render0.apply(this, arguments); try { brDelCheck(); } catch (e) { /* */ } };
   document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-brdel]'); if (!b) return; ev.preventDefault(); brDelAsk(+b.dataset.brdel); });
 })();
+
+</script>
+<script>
+/* ===== Reportes → Crecimiento v2 (22/12) =====
+   Un solo gráfico con eje de fechas compartido y selector de series (selección múltiple):
+   Registrados, Socios con membresía activa, En prueba con código.
+   - arriba: línea de cada serie elegida (Registrados va en el eje derecho si se combina, porque su escala es mucho mayor);
+   - "Ver MKT" (abajo) muestra las acciones de marketing como franjas con nombre en el mismo eje;
+   - ícono arriba a la derecha: pantalla completa.
+   Pasando el mouse (o tocando) por una columna se ve todo junto, con las acciones vigentes ese día.
+   Reemplaza los 4 gráficos chicos y la leyenda numerada de acciones. */
+const CG_SER = [
+  { k: 'reg', lbl: 'Registrados', val: 'registered', add: 'new_registered', addLbl: 'Registros nuevos', col: 'var(--terracota)', bar: 'var(--terracota-claro)' },
+  { k: 'act', lbl: 'Socios con membresía activa', val: 'active', add: 'new_members', addLbl: 'Altas', col: 'var(--ok)', bar: 'var(--ok)' },
+  { k: 'tri', lbl: 'En prueba con código', val: 'code_trial', add: 'new_code_trial', addLbl: 'Pruebas nuevas', col: '#C08A1E', bar: '#E0B04B' },
+];
+const CG_CH = { instagram: '#C2577A', mail: '#3B6EA5', alianza: '#7A5BA6', sorteo: '#C08A1E', codigo: '#3E7D5A', prensa: '#5A4F48', evento: '#A96649', otro: '#8C8079' };
+let CG_SEL = { reg: false, act: true, tri: true };
+let CG_MK = false; // acciones de marketing ocultas por defecto
+let CG_LAST = null, CG_SRC = null;
+const CG_FULL_ICO = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CG_EXIT_ICO = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function cgChart(S) {
+  const n = S.length; if (!n) return '';
+  const sel = CG_SER.filter((s) => CG_SEL[s.k]);
+  if (!sel.length) return '<p class="muted cg-empty">Elegí al menos una serie arriba para ver el gráfico.</p>';
+  const W = 760, L = 44, R = 46, PW = W - L - R;
+  const slot = PW / n, X = (i) => L + slot * i + slot / 2;
+  const V = (s) => S.map((x) => Number(x[s.val] || 0));
+  const right = sel.length > 1 && CG_SEL.reg ? ['reg'] : [];
+  const leftS = sel.filter((s) => !right.includes(s.k)), rightS = sel.filter((s) => right.includes(s.k));
+  const T1 = 22, H1 = 210;
+  // escala ajustada a lo que se ve: de un mínimo a un máximo "redondos" alrededor de los datos elegidos
+  const rng = (vals) => { let lo = Math.min(...vals), hi = Math.max(...vals); if (hi === lo) { hi += 2; lo = Math.max(0, lo - 2); }
+    const pad = (hi - lo) * 0.08, raw = (hi - lo + 2 * pad) / 4, p = Math.pow(10, Math.floor(Math.log10(Math.max(raw, 1e-9)))), f = raw / p;
+    const step = Math.max(1, (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p);
+    const a = Math.max(0, Math.floor((lo - pad) / step) * step); return [a, a + step * 4]; };
+  const [minL, topL] = rng(leftS.flatMap(V)), [minR, topR] = rightS.length ? rng(rightS.flatMap(V)) : [0, 0];
+  const Y1 = (v, sd) => T1 + H1 * (1 - (sd === 'r' ? (v - minR) / (topR - minR) : (v - minL) / (topL - minL)));
+  const side = (s) => (right.includes(s.k) ? 'r' : 'l');
+  const grid1 = [0, 1, 2, 3, 4].map((k) => { const vL = minL + ((topL - minL) * k) / 4, vR = minR + ((topR - minR) * k) / 4, y = Y1(vL, 'l').toFixed(1); return `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L - 8}" y="${+y + 4}" text-anchor="end" font-size="11" fill="${leftS.length === 1 ? leftS[0].col : 'var(--muted)'}">${repNum(Math.round(vL))}</text>${rightS.length ? `<text x="${W - R + 8}" y="${+y + 4}" font-size="11" fill="${rightS[0].col}">${repNum(Math.round(vR))}</text>` : ''}`; }).join('');
+  const lines = sel.map((s) => { const v = V(s), sd = side(s);
+    return `<polyline points="${v.map((y, i) => X(i).toFixed(1) + ',' + Y1(y, sd).toFixed(1)).join(' ')}" fill="none" stroke="${s.col}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"${sd === 'r' ? ' stroke-dasharray="6 4"' : ''}/>` +
+      (n <= 45 ? v.map((y, i) => `<circle class="cg-dot" data-i="${i}" cx="${X(i).toFixed(1)}" cy="${Y1(y, sd).toFixed(1)}" r="2.6" fill="#fff" stroke="${s.col}" stroke-width="1.8"/>`).join('') : ''); }).join('');
+  const ends = rightS.length ? [] : sel.filter((s) => side(s) === 'l').map((s) => ({ s, v: V(s)[n - 1], y: Y1(V(s)[n - 1], 'l') })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
+  const endLbl = ends.map((e) => `<text x="${(X(n - 1) + 8).toFixed(1)}" y="${(e.y + 4).toFixed(1)}" font-size="12" font-weight="700" fill="${e.s.col}">${repNum(e.v)}</text>`).join('');
+  const T2 = T1 + H1 + 4, H2 = 0;
+  const every = Math.max(1, Math.ceil(n / 10));
+  const xl = S.map((x, i) => ((i % every === 0 && (n - 1 - i) >= every / 2) || i === n - 1) ? `<text x="${X(i).toFixed(1)}" y="${(T2 + H2 + 18).toFixed(1)}" text-anchor="middle" font-size="11" fill="var(--muted)">${esc(grLbl(x.start))}</text>` : '').join('');
+  const st = S.map((x) => String(x.start).slice(0, 10));
+  const nx = (i) => { if (i + 1 < n) return st[i + 1]; const d = new Date(st[i] + 'T12:00:00'); if (grGrain === 'month') d.setMonth(d.getMonth() + 1); else d.setDate(d.getDate() + (grGrain === 'week' ? 7 : 1)); return mktIso(d); };
+  const bucket = (d) => { if (d < st[0]) return 0; for (let i = 0; i < n; i++) if (d >= st[i] && d < nx(i)) return i; return n - 1; };
+  const Aall = (typeof mktIn === 'function' && MKT.data) ? mktIn(st[0], nx(n - 1)) : [];
+  const A = CG_MK ? Aall : [];
+  const T3 = T2 + H2 + 56, RH = 20;
+  const acts = A.map((a, k) => {
+    const i0 = bucket(String(a.starts_on).slice(0, 10)), i1 = bucket(mktEnd(a));
+    const x0 = L + slot * i0 + 1, x1 = L + slot * (i1 + 1) - 1, y = T3 + k * RH;
+    const col = CG_CH[mktChs(a.channel)[0]] || CG_CH.otro;
+    const before = String(a.starts_on).slice(0, 10) < st[0], tw = x1 - x0, inside = tw > 150, rightSide = x1 + 6 <= W - 150;
+    return `<g class="cg-act"><rect x="${x0.toFixed(1)}" y="${y + 3}" width="${Math.max(4, tw).toFixed(1)}" height="${RH - 6}" rx="${before ? 0 : 5}" fill="${col}" opacity=".85"/><text x="${(inside ? x0 + 7 : rightSide ? x1 + 6 : x0 - 6).toFixed(1)}" y="${y + RH / 2 + 4}" font-size="11.5" font-weight="600" text-anchor="${inside || rightSide ? 'start' : 'end'}" fill="${inside ? '#fff' : 'var(--ink)'}">${esc(a.name)}${a.ends_on ? '' : ' →'}</text><title>${esc(mktTxt(a))}${a.notes ? '\n' + esc(a.notes) : ''}</title></g>`;
+  }).join('');
+  const H = A.length ? T3 + A.length * RH + 6 : T2 + H2 + 26;
+  const mkHead = A.length ? `<line x1="${L}" x2="${W - R}" y1="${T3 - 4}" y2="${T3 - 4}" stroke="var(--line)"/><text x="${L}" y="${T3 - 10}" font-size="11" font-weight="700" fill="var(--muted)" letter-spacing=".04em">ACCIONES DE MARKETING</text>` : '';
+  const hits = S.map((x, i) => `<rect class="cg-hit" data-i="${i}" x="${(L + slot * i).toFixed(1)}" y="${T1 - 6}" width="${slot.toFixed(1)}" height="${(H - T1 + 6).toFixed(1)}" fill="transparent"/>`).join('');
+  CG_LAST = { S, A: Aall, st, nx, sel };
+  const leg = sel.map((s) => `<span><i style="background:${s.col}"></i>${esc(s.lbl)}${side(s) === 'r' ? ' (eje derecho, punteada)' : ''}</span>`).join('');
+  return `<div class="cg-wrap"><svg class="gr-svg cg-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución por período">
+    ${grid1}<line class="cg-guide" x1="0" x2="0" y1="${T1 - 6}" y2="${H}" stroke="var(--espresso)" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>
+    ${lines}${endLbl}${xl}${mkHead}${acts}${hits}</svg><div class="gr-tip cg-tip" role="status" aria-live="polite"></div></div>
+  <div class="gr-leg cg-leg">${leg}</div>`;
+}
+
+function cgShow(hit) {
+  const wrap = hit.closest('.cg-wrap'); if (!wrap || !CG_LAST) return;
+  const i = +hit.dataset.i, { S, A, st, nx } = CG_LAST, x = S[i]; if (!x) return;
+  const tip = wrap.querySelector('.cg-tip'), g = wrap.querySelector('.cg-guide');
+  const cx = +hit.getAttribute('x') + +hit.getAttribute('width') / 2;
+  g.setAttribute('x1', cx); g.setAttribute('x2', cx); g.setAttribute('opacity', '.5');
+  wrap.querySelectorAll('.cg-dot').forEach((d) => d.classList.toggle('on', d.dataset.i === String(i)));
+  const up = (u) => (u ? ` <span class="up">+${repNum(u)}</span>` : '');
+  const on = A.filter((a) => String(a.starts_on).slice(0, 10) < nx(i) && mktEnd(a) >= st[i]);
+  tip.innerHTML = `<small>${esc(grLbl(x.start, true))}${i === S.length - 1 && grGrain !== 'day' ? ' (en curso)' : ''}</small>
+    ${CG_SER.map((s) => `<div class="cg-r${CG_SEL[s.k] ? '' : ' off'}"><i style="background:${s.col}"></i>${esc(s.lbl)} <b>${repNum(x[s.val] || 0)}</b></div>`).join('')}
+    ${on.length ? `<div class="cg-mk"><em>Acciones de marketing</em>${on.map((a) => `<span><i style="background:${CG_CH[mktChs(a.channel)[0]] || CG_CH.otro}"></i>${esc(a.name)}</span>`).join('')}</div>` : ''}`;
+  tip.style.display = 'block';
+  const hr = hit.getBoundingClientRect(), wr = wrap.getBoundingClientRect(), tw = tip.offsetWidth, px = hr.left + hr.width / 2 - wr.left;
+  tip.style.left = (px + 14 + tw > wr.width ? Math.max(0, px - tw - 14) : px + 14) + 'px';
+  tip.style.top = '8px';
+}
+document.addEventListener('mouseover', (e) => { const h = e.target.closest && e.target.closest('.cg-hit'); if (h) cgShow(h); });
+document.addEventListener('mouseleave', (e) => { if (e.target && e.target.classList && e.target.classList.contains('cg-wrap')) { const t = e.target.querySelector('.cg-tip'), g = e.target.querySelector('.cg-guide'); if (t) t.style.display = 'none'; if (g) g.setAttribute('opacity', '0'); } }, true);
+document.addEventListener('click', (e) => {
+  const h = e.target.closest && e.target.closest('.cg-hit'); if (h) { cgShow(h); return; }
+  const t = e.target.closest && e.target.closest('[data-cgser],[data-cgfull]'); if (!t) return;
+  const card = t.closest('.cg-card'); if (!card) return;
+  if (t.hasAttribute('data-cgfull')) {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (card.requestFullscreen) card.requestFullscreen().catch(() => card.classList.toggle('cg-max'));
+    else card.classList.toggle('cg-max');
+    return;
+  }
+  const k = t.dataset.cgser; CG_SEL[k] = !CG_SEL[k]; t.classList.toggle('on', CG_SEL[k]); t.setAttribute('aria-pressed', CG_SEL[k]);
+  card.querySelector('.cg-body').innerHTML = cgChart(CG_SRC || []);
+});
+document.addEventListener('change', (e) => {
+  const t = e.target.closest && e.target.closest('[data-cgmk] input'); if (!t) return;
+  const card = t.closest('.cg-card'); if (!card) return;
+  CG_MK = t.checked; card.querySelector('.cg-body').innerHTML = cgChart(CG_SRC || []);
+});
+document.addEventListener('fullscreenchange', () => {
+  document.querySelectorAll('[data-cgfull]').forEach((b) => { const f = !!document.fullscreenElement; b.innerHTML = f ? CG_EXIT_ICO : CG_FULL_ICO; b.title = f ? 'Salir de pantalla completa (Esc)' : 'Pantalla completa'; });
+});
+
+const _cgRepCrec = repCrecimiento;
+repCrecimiento = function () {
+  let h = _cgRepCrec();
+  const c = REP.cache[repKey()], S = (c && c.data && c.data.series) || [];
+  if (!S.length) return h;
+  const a = h.indexOf('<div class="grid g2 rep-two">');
+  let b = h.indexOf('<div class="grid g3 rep-grid">', a);
+  if (b < 0) b = h.indexOf('<div class="card mk-card">', a);
+  if (b < 0) b = h.indexOf('<div class="card"><h2>Detalle por', a);
+  if (a < 0 || b < 0) return h;
+  h = h.replace(/<div class="card mk-card">[\s\S]*?<\/div><\/div>(?=<div class="card"><h2>Detalle por)/, '');
+  CG_SRC = S;
+  const unitTxt = { day: 'día', week: 'semana', month: 'mes' }[grGrain];
+  const st = String(S[0].start).slice(0, 10), en = String(S[S.length - 1].start).slice(0, 10);
+  const nA = (typeof mktIn === 'function' && MKT.data) ? mktIn(st, en).length : 0;
+  const chips = CG_SER.map((s) => `<button class="chip cg-chip ${CG_SEL[s.k] ? 'on' : ''}" data-cgser="${s.k}" aria-pressed="${CG_SEL[s.k]}" style="--c:${s.col}"><i></i>${esc(s.lbl)}</button>`).join('');
+  const card = `<div class="card cg-card"><div class="cg-head"><div><h2>Evolución por ${unitTxt}</h2><p class="hint">Elegí qué ver (podés marcar varias). Pasá el mouse o tocá una columna para ver el detalle.</p></div>
+      <button class="cg-full" data-cgfull title="Pantalla completa" aria-label="Pantalla completa">${CG_FULL_ICO}</button></div>
+    <div class="chips cg-chips" role="group" aria-label="Series">${chips}</div>
+    <div class="cg-body">${cgChart(S)}</div>
+    ${nA ? `<label class="cg-mktg" data-cgmk><input type="checkbox" ${CG_MK ? 'checked' : ''}><span class="cg-sw"></span>Ver MKT <span class="muted">(${nA} acciones en el período)</span></label>` : ''}</div>`;
+  return h.slice(0, a) + card + h.slice(b);
+};
 
 </script>
 </body>
