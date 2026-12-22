@@ -1960,6 +1960,12 @@ select.pol-fixed:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fi
 .cg-tip .up{color:#8fd6a8;font-weight:700}.cg-tip .dn{color:#ff9d8f;font-weight:700}.cg-tip .cg-s{font-size:11px;color:#ffffffb3;margin-left:14px}
 .cg-tip .cg-mk{border-top:1px solid #ffffff2e;margin-top:7px;padding-top:6px;display:flex;flex-direction:column;gap:3px;font-size:11.5px}.cg-tip .cg-mk span{display:flex;align-items:center;gap:6px}
 .cg-leg{margin-top:10px}
+.cg-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}.cg-head h2{margin-bottom:2px}.cg-tools{display:flex;gap:8px;flex-wrap:wrap}
+.cg-tg.on{background:var(--terracota);color:#fff;border-color:var(--terracota)}
+.cg-card:fullscreen,.cg-card.cg-max{background:var(--blanco);padding:28px 36px;overflow:auto;border-radius:0}
+.cg-card.cg-max{position:fixed;inset:0;z-index:1000;margin:0}
+.cg-card:fullscreen .cg-svg,.cg-card.cg-max .cg-svg{max-height:calc(100vh - 190px);width:100%}
+.cg-card:fullscreen .cg-tip,.cg-card.cg-max .cg-tip{font-size:13px}
 
 </style>
 </head>
@@ -7573,7 +7579,8 @@ function cgChart(S) {
   const st = S.map((x) => String(x.start).slice(0, 10));
   const nx = (i) => { if (i + 1 < n) return st[i + 1]; const d = new Date(st[i] + 'T12:00:00'); if (grGrain === 'month') d.setMonth(d.getMonth() + 1); else d.setDate(d.getDate() + (grGrain === 'week' ? 7 : 1)); return mktIso(d); };
   const bucket = (d) => { if (d < st[0]) return 0; for (let i = 0; i < n; i++) if (d >= st[i] && d < nx(i)) return i; return n - 1; };
-  const A = (typeof mktIn === 'function' && MKT.data) ? mktIn(st[0], nx(n - 1)) : [];
+  const Aall = (typeof mktIn === 'function' && MKT.data) ? mktIn(st[0], nx(n - 1)) : [];
+  const A = CG_MK ? Aall : [];
   const T3 = T2 + H2 + 52, RH = 20;
   const acts = A.map((a, k) => {
     const i0 = bucket(String(a.starts_on).slice(0, 10)), i1 = bucket(mktEnd(a));
@@ -7589,7 +7596,7 @@ function cgChart(S) {
   const sep = A.length ? `<line x1="${L}" x2="${W - R}" y1="${T3 - 4}" y2="${T3 - 4}" stroke="var(--line)"/>` : '';
   // zonas para pasar el mouse (todo el alto)
   const hits = S.map((x, i) => `<rect class="cg-hit" data-i="${i}" x="${(L + slot * i).toFixed(1)}" y="${T1 - 6}" width="${slot.toFixed(1)}" height="${(H - T1 + 6).toFixed(1)}" fill="transparent"/>`).join('');
-  CG_LAST = { S, A, st, nx, bucket };
+  CG_LAST = { S, A: Aall, st, nx, bucket };
   return `<div class="cg-wrap" data-w="${W}"><svg class="gr-svg cg-svg" viewBox="0 0 ${W + 30} ${H}" role="img" aria-label="Evolución de socios, pruebas y acciones de marketing">
     ${grid1}<line class="cg-guide" x1="0" x2="0" y1="${T1 - 6}" y2="${H}" stroke="var(--espresso)" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>
     ${line(tri, CG_COL.trial, 2.2)}${line(act, CG_COL.act, 2.8)}${dots(tri, CG_COL.trial)}${dots(act, CG_COL.act)}${endLbl(act[n - 1], CG_COL.act)}${endLbl(tri[n - 1], CG_COL.trial, Math.abs(Y1(tri[n - 1]) - Y1(act[n - 1])) < 14 ? (tri[n - 1] <= act[n - 1] ? 14 : -14) : 0)}
@@ -7597,6 +7604,8 @@ function cgChart(S) {
   <div class="gr-leg cg-leg"><span><i style="background:${CG_COL.act}"></i>Socios activos</span><span><i style="background:${CG_COL.trial}"></i>En prueba con código</span><span><i style="background:${CG_COL.alta}"></i>Altas</span><span><i style="background:${CG_COL.prueba}"></i>Pruebas nuevas</span><span><i style="background:${CG_COL.baja}"></i>Cancelaciones y pagos rechazados</span></div>`;
 }
 let CG_LAST = null;
+let CG_MK = false; // acciones de marketing ocultas por defecto
+let CG_SRC = null;
 
 function cgShow(hit) {
   const wrap = hit.closest('.cg-wrap'); if (!wrap || !CG_LAST) return;
@@ -7616,8 +7625,8 @@ function cgShow(hit) {
     <div class="cg-r"><i style="background:var(--terracota-claro)"></i>Registros nuevos <b>${repNum(x.new_registered || 0)}</b></div>
     ${on.length ? `<div class="cg-mk">${on.map((a) => `<span><i style="background:${CG_CH[mktChs(a.channel)[0]] || CG_CH.otro}"></i>${esc(a.name)}</span>`).join('')}</div>` : ''}`;
   tip.style.display = 'block';
-  const tw = tip.offsetWidth, px = cx * sx;
-  tip.style.left = (px + 14 + tw > svg.clientWidth ? Math.max(0, px - tw - 14) : px + 14) + 'px';
+  const hr = hit.getBoundingClientRect(), wr = wrap.getBoundingClientRect(), tw = tip.offsetWidth, px = hr.left + hr.width / 2 - wr.left;
+  tip.style.left = (px + 14 + tw > wr.width ? Math.max(0, px - tw - 14) : px + 14) + 'px';
   tip.style.top = '8px';
 }
 document.addEventListener('mouseover', (e) => { const h = e.target.closest && e.target.closest('.cg-hit'); if (h) cgShow(h); });
@@ -7637,9 +7646,31 @@ repCrecimiento = function () {
   if (a < 0 || b < 0) return h;
   h = h.replace(/<div class="card mk-card">[\s\S]*?<\/div><\/div>(?=<div class="card"><h2>Detalle por)/, '');
   const unitTxt = { day: 'día', week: 'semana', month: 'mes' }[grGrain];
-  const card = `<div class="card cg-card"><h2>Evolución por ${unitTxt}</h2><p class="hint">Pasá el mouse (o tocá) una columna para ver el detalle de ese ${unitTxt} y las acciones de marketing que estaban corriendo.</p>${cgChart(S)}</div>`;
+  CG_SRC = S;
+  const nA = (typeof mktIn === 'function' && MKT.data) ? (() => { const st = String(S[0].start).slice(0, 10), en = String(S[S.length - 1].start).slice(0, 10); return mktIn(st, en).length; })() : 0;
+  const card = `<div class="card cg-card"><div class="cg-head"><div><h2>Evolución por ${unitTxt}</h2><p class="hint">Pasá el mouse (o tocá) una columna para ver el detalle de ese ${unitTxt} y las acciones de marketing que estaban corriendo.</p></div>
+    <div class="cg-tools">${nA ? `<button class="btn sm sec cg-tg ${CG_MK ? 'on' : ''}" data-cgmk aria-pressed="${CG_MK}">${CG_MK ? 'Ocultar' : 'Mostrar'} acciones de marketing (${nA})</button>` : ''}<button class="btn sm sec" data-cgfull aria-label="Ver en pantalla completa">⛶ Pantalla completa</button></div></div>
+    <div class="cg-body">${cgChart(S)}</div></div>`;
   return h.slice(0, a) + card + h.slice(b);
 };
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest && e.target.closest('[data-cgmk],[data-cgfull]'); if (!t) return;
+  const card = t.closest('.cg-card'); if (!card) return;
+  if (t.hasAttribute('data-cgmk')) {
+    CG_MK = !CG_MK;
+    card.querySelector('.cg-body').innerHTML = cgChart(CG_SRC || []);
+    t.classList.toggle('on', CG_MK); t.setAttribute('aria-pressed', CG_MK);
+    t.textContent = t.textContent.replace(/^(Mostrar|Ocultar)/, CG_MK ? 'Ocultar' : 'Mostrar');
+  } else {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (card.requestFullscreen) card.requestFullscreen().catch(() => card.classList.toggle('cg-max'));
+    else card.classList.toggle('cg-max');
+  }
+});
+document.addEventListener('fullscreenchange', () => {
+  document.querySelectorAll('[data-cgfull]').forEach((b) => { b.textContent = document.fullscreenElement ? '✕ Salir de pantalla completa' : '⛶ Pantalla completa'; });
+});
 
 </script>
 </body>
