@@ -7548,7 +7548,6 @@ function brDelAsk(i) {
    Un solo gráfico con eje de fechas compartido y selector de series (selección múltiple):
    Registrados, Socios con membresía activa, En prueba con código.
    - arriba: línea de cada serie elegida (Registrados va en el eje derecho si se combina, porque su escala es mucho mayor);
-   - abajo: barras de lo que se sumó por período en cada serie elegida (registros nuevos, altas, pruebas nuevas);
    - "Ver MKT" (abajo) muestra las acciones de marketing como franjas con nombre en el mismo eje;
    - ícono arriba a la derecha: pantalla completa.
    Pasando el mouse (o tocando) por una columna se ve todo junto, con las acciones vigentes ese día.
@@ -7585,13 +7584,7 @@ function cgChart(S) {
   const ends = rightS.length ? [] : sel.filter((s) => side(s) === 'l').map((s) => ({ s, v: V(s)[n - 1], y: Y1(V(s)[n - 1], 'l') })).sort((a, b) => a.y - b.y);
   for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
   const endLbl = ends.map((e) => `<text x="${(X(n - 1) + 8).toFixed(1)}" y="${(e.y + 4).toFixed(1)}" font-size="12" font-weight="700" fill="${e.s.col}">${repNum(e.v)}</text>`).join('');
-  const T2 = T1 + H1 + 34, H2 = 80;
-  const adds = sel.map((s) => S.map((x) => Number(x[s.add] || 0)));
-  const mx = Math.max(1, ...adds.flat());
-  const bw = Math.max(2, Math.min(11, (slot * 0.8) / sel.length));
-  const bars = S.map((x, i) => sel.map((s, j) => { const v = adds[j][i]; if (!v) return ''; const h = (v / mx) * H2, bx = X(i) - (bw * sel.length) / 2 + bw * j;
-    return `<rect x="${bx.toFixed(1)}" y="${(T2 + H2 - h).toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${s.bar}"/>`; }).join('')).join('');
-  const grid2 = `<line x1="${L}" x2="${W - R}" y1="${T2 + H2}" y2="${T2 + H2}" stroke="var(--muted)"/><text x="${L - 8}" y="${T2 + 9}" text-anchor="end" font-size="11" fill="var(--muted)">+${repNum(mx)}</text><text x="${L}" y="${T2 - 10}" font-size="11" font-weight="700" fill="var(--muted)" letter-spacing=".04em">SE SUMARON POR ${({ day: 'DÍA', week: 'SEMANA', month: 'MES' })[grGrain]}</text>`;
+  const T2 = T1 + H1 + 4, H2 = 0;
   const every = Math.max(1, Math.ceil(n / 10));
   const xl = S.map((x, i) => ((i % every === 0 && (n - 1 - i) >= every / 2) || i === n - 1) ? `<text x="${X(i).toFixed(1)}" y="${(T2 + H2 + 18).toFixed(1)}" text-anchor="middle" font-size="11" fill="var(--muted)">${esc(grLbl(x.start))}</text>` : '').join('');
   const st = S.map((x) => String(x.start).slice(0, 10));
@@ -7599,7 +7592,7 @@ function cgChart(S) {
   const bucket = (d) => { if (d < st[0]) return 0; for (let i = 0; i < n; i++) if (d >= st[i] && d < nx(i)) return i; return n - 1; };
   const Aall = (typeof mktIn === 'function' && MKT.data) ? mktIn(st[0], nx(n - 1)) : [];
   const A = CG_MK ? Aall : [];
-  const T3 = T2 + H2 + 46, RH = 20;
+  const T3 = T2 + H2 + 56, RH = 20;
   const acts = A.map((a, k) => {
     const i0 = bucket(String(a.starts_on).slice(0, 10)), i1 = bucket(mktEnd(a));
     const x0 = L + slot * i0 + 1, x1 = L + slot * (i1 + 1) - 1, y = T3 + k * RH;
@@ -7611,10 +7604,10 @@ function cgChart(S) {
   const mkHead = A.length ? `<line x1="${L}" x2="${W - R}" y1="${T3 - 4}" y2="${T3 - 4}" stroke="var(--line)"/><text x="${L}" y="${T3 - 10}" font-size="11" font-weight="700" fill="var(--muted)" letter-spacing=".04em">ACCIONES DE MARKETING</text>` : '';
   const hits = S.map((x, i) => `<rect class="cg-hit" data-i="${i}" x="${(L + slot * i).toFixed(1)}" y="${T1 - 6}" width="${slot.toFixed(1)}" height="${(H - T1 + 6).toFixed(1)}" fill="transparent"/>`).join('');
   CG_LAST = { S, A: Aall, st, nx, sel };
-  const leg = sel.map((s) => `<span><i style="background:${s.col}"></i>${esc(s.lbl)}${side(s) === 'r' ? ' (eje derecho, punteada)' : ''}</span>`).join('') + sel.map((s) => `<span><i style="background:${s.bar}"></i>${esc(s.addLbl)}</span>`).join('');
+  const leg = sel.map((s) => `<span><i style="background:${s.col}"></i>${esc(s.lbl)}${side(s) === 'r' ? ' (eje derecho, punteada)' : ''}</span>`).join('');
   return `<div class="cg-wrap"><svg class="gr-svg cg-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución por período">
     ${grid1}<line class="cg-guide" x1="0" x2="0" y1="${T1 - 6}" y2="${H}" stroke="var(--espresso)" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>
-    ${lines}${endLbl}${grid2}${bars}${xl}${mkHead}${acts}${hits}</svg><div class="gr-tip cg-tip" role="status" aria-live="polite"></div></div>
+    ${lines}${endLbl}${xl}${mkHead}${acts}${hits}</svg><div class="gr-tip cg-tip" role="status" aria-live="polite"></div></div>
   <div class="gr-leg cg-leg">${leg}</div>`;
 }
 
@@ -7628,7 +7621,7 @@ function cgShow(hit) {
   const up = (u) => (u ? ` <span class="up">+${repNum(u)}</span>` : '');
   const on = A.filter((a) => String(a.starts_on).slice(0, 10) < nx(i) && mktEnd(a) >= st[i]);
   tip.innerHTML = `<small>${esc(grLbl(x.start, true))}${i === S.length - 1 && grGrain !== 'day' ? ' (en curso)' : ''}</small>
-    ${CG_SER.map((s) => `<div class="cg-r${CG_SEL[s.k] ? '' : ' off'}"><i style="background:${s.col}"></i>${esc(s.lbl)} <b>${repNum(x[s.val] || 0)}</b>${up(x[s.add])}</div>`).join('')}
+    ${CG_SER.map((s) => `<div class="cg-r${CG_SEL[s.k] ? '' : ' off'}"><i style="background:${s.col}"></i>${esc(s.lbl)} <b>${repNum(x[s.val] || 0)}</b></div>`).join('')}
     ${on.length ? `<div class="cg-mk"><em>Acciones de marketing</em>${on.map((a) => `<span><i style="background:${CG_CH[mktChs(a.channel)[0]] || CG_CH.otro}"></i>${esc(a.name)}</span>`).join('')}</div>` : ''}`;
   tip.style.display = 'block';
   const hr = hit.getBoundingClientRect(), wr = wrap.getBoundingClientRect(), tw = tip.offsetWidth, px = hr.left + hr.width / 2 - wr.left;
