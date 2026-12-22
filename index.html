@@ -1974,6 +1974,7 @@ select.pol-fixed:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fi
 .cg-sw:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
 .cg-mktg input:checked+.cg-sw{background:var(--terracota)}.cg-mktg input:checked+.cg-sw:after{left:16px}.cg-mktg input:focus-visible+.cg-sw{outline:2px solid var(--terracota);outline-offset:2px}
 .cg-tip .cg-r.off{opacity:.45}.cg-tip .cg-mk em{font-style:normal;color:var(--terracota-claro);font-size:11px}.cg-empty{padding:30px 0;text-align:center}
+.rep-snap .rep-snap-tot{border-top:2px solid var(--line);padding-top:10px;margin-top:4px}.rep-snap .rep-snap-tot>b{font-size:18px;color:var(--terracota-oscuro)}
 
 </style>
 </head>
@@ -4695,6 +4696,8 @@ function repRed() {
       <li><span>Socios con membresía activa</span><b>${repNum(S.active_members)}</b></li>
       ${S.cancelled_access != null ? `<li><span>Cancelaron (todavía con días vigentes)</span><b>${repNum(S.cancelled_access)}</b></li>` : ''}
       <li><span>Socios vitalicios</span><b>${repNum(S.lifetime_members)}</b></li>
+      ${S.code_trial != null ? `<li><span>En prueba con código (sin membresía)</span><b>${repNum(S.code_trial)}</b></li>` : ''}
+      ${S.access_total != null ? `<li class="rep-snap-tot"><span><b>Con acceso a la app hoy</b><span class="hint" style="display:block">Socios activos + cancelaron con días + vitalicios + prueba con código</span></span><b>${repNum(S.access_total)}</b></li>` : ''}
       <li><span>Usuarios registrados en la app</span><b>${repNum(S.registered_users)}</b></li>
     </ul></div>
   </div>
