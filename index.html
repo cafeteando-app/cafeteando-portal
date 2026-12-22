@@ -7574,10 +7574,15 @@ function cgChart(S) {
   const right = sel.length > 1 && CG_SEL.reg ? ['reg'] : [];
   const leftS = sel.filter((s) => !right.includes(s.k)), rightS = sel.filter((s) => right.includes(s.k));
   const T1 = 22, H1 = 210;
-  const topL = grNice(Math.max(1, ...leftS.flatMap(V))), topR = rightS.length ? grNice(Math.max(1, ...rightS.flatMap(V))) : 0;
-  const Y1 = (v, sd) => T1 + H1 * (1 - v / (sd === 'r' ? topR : topL));
+  // escala ajustada a lo que se ve: de un mínimo a un máximo "redondos" alrededor de los datos elegidos
+  const rng = (vals) => { let lo = Math.min(...vals), hi = Math.max(...vals); if (hi === lo) { hi += 2; lo = Math.max(0, lo - 2); }
+    const pad = (hi - lo) * 0.08, raw = (hi - lo + 2 * pad) / 4, p = Math.pow(10, Math.floor(Math.log10(Math.max(raw, 1e-9)))), f = raw / p;
+    const step = Math.max(1, (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p);
+    const a = Math.max(0, Math.floor((lo - pad) / step) * step); return [a, a + step * 4]; };
+  const [minL, topL] = rng(leftS.flatMap(V)), [minR, topR] = rightS.length ? rng(rightS.flatMap(V)) : [0, 0];
+  const Y1 = (v, sd) => T1 + H1 * (1 - (sd === 'r' ? (v - minR) / (topR - minR) : (v - minL) / (topL - minL)));
   const side = (s) => (right.includes(s.k) ? 'r' : 'l');
-  const grid1 = [0, 1, 2, 3, 4].map((k) => { const y = Y1((topL * k) / 4, 'l').toFixed(1); return `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L - 8}" y="${+y + 4}" text-anchor="end" font-size="11" fill="${leftS.length === 1 ? leftS[0].col : 'var(--muted)'}">${repNum(Math.round((topL * k) / 4))}</text>${rightS.length ? `<text x="${W - R + 8}" y="${+y + 4}" font-size="11" fill="${rightS[0].col}">${repNum(Math.round((topR * k) / 4))}</text>` : ''}`; }).join('');
+  const grid1 = [0, 1, 2, 3, 4].map((k) => { const vL = minL + ((topL - minL) * k) / 4, vR = minR + ((topR - minR) * k) / 4, y = Y1(vL, 'l').toFixed(1); return `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L - 8}" y="${+y + 4}" text-anchor="end" font-size="11" fill="${leftS.length === 1 ? leftS[0].col : 'var(--muted)'}">${repNum(Math.round(vL))}</text>${rightS.length ? `<text x="${W - R + 8}" y="${+y + 4}" font-size="11" fill="${rightS[0].col}">${repNum(Math.round(vR))}</text>` : ''}`; }).join('');
   const lines = sel.map((s) => { const v = V(s), sd = side(s);
     return `<polyline points="${v.map((y, i) => X(i).toFixed(1) + ',' + Y1(y, sd).toFixed(1)).join(' ')}" fill="none" stroke="${s.col}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"${sd === 'r' ? ' stroke-dasharray="6 4"' : ''}/>` +
       (n <= 45 ? v.map((y, i) => `<circle class="cg-dot" data-i="${i}" cx="${X(i).toFixed(1)}" cy="${Y1(y, sd).toFixed(1)}" r="2.6" fill="#fff" stroke="${s.col}" stroke-width="1.8"/>`).join('') : ''); }).join('');
