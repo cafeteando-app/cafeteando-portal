@@ -6145,7 +6145,7 @@ document.addEventListener('change', (e) => {
    Usa los mismos datos que "Crecimiento" (RPC admin_report_growth, por día, hasta 180 días). No escribe nada.
    Métodos: "Ritmo constante" (repite el promedio diario de nuevos del período base),
    y "Ritmo en aumento" (ese ritmo sigue acelerando como en el período base, tope +10% por semana). */
-let exFrom = '', exTo = '', exMonths = 3, exMode = 'lin';
+let exFrom = '', exTo = '', exMonths = 3, exMode = 'lin', exQ = '30';
 const EX_KEY = 'extrapolacion|day|180';
 api.adminReportGrowthDaily = () => api._rpc('admin_report_growth', { p_grain: 'day', p_periods: 180 });
 REP_RPC.extrapolacion = 'adminReportGrowthDaily';
@@ -6192,33 +6192,6 @@ function exProj(now, r, t, mode) {
 const exAccTxt = (r) => r.acc > 0 ? (r.raw > EX_CAP ? 'aceleraron más de +10% por semana (se usa el tope)' : `aceleraron +${(r.acc * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 })}% por semana`) : 'no aceleraron (da igual que ritmo constante)';
 
 /* gráfico: real (línea llena) + proyecciones (punteadas) */
-function exChart(real, proj, key, color, unit) {
-  const W = 680, H = 240, L = 46, R = 70, T = 22, B = 30;
-  const all = real.concat(proj);
-  const n = all.length;
-  const vals = all.map((x) => Math.max(x[key] || 0, x[key + '_hi'] || 0));
-  const top = grNice(Math.max(...vals));
-  const X = (i) => L + (n > 1 ? (i * (W - L - R)) / (n - 1) : 0);
-  const Y = (v) => T + (H - T - B) * (1 - v / top);
-  const grid = [0, 1, 2, 3, 4].map((k) => { const v = (top * k) / 4, y = Y(v).toFixed(1); return `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L - 8}" y="${+y + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${repNum(Math.round(v))}</text>`; }).join('');
-  const r0 = real.length - 1;
-  const realPts = real.map((x, i) => `${X(i).toFixed(1)},${Y(x[key]).toFixed(1)}`).join(' ');
-  const line = (k, dash, op) => { const pts = [`${X(r0).toFixed(1)},${Y(real[r0][key]).toFixed(1)}`].concat(proj.map((x, j) => `${X(r0 + 1 + j).toFixed(1)},${Y(x[k]).toFixed(1)}`)); return `<polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="2.2" stroke-dasharray="${dash}" opacity="${op}" stroke-linejoin="round"/>`; };
-  let band = '';
-  if (exMode === 'both' && proj.length) {
-    const up = proj.map((x, j) => `${X(r0 + 1 + j).toFixed(1)},${Y(x[key + '_hi']).toFixed(1)}`), dn = proj.map((x, j) => `${X(r0 + 1 + j).toFixed(1)},${Y(x[key]).toFixed(1)}`).reverse();
-    band = `<polygon points="${X(r0).toFixed(1)},${Y(real[r0][key]).toFixed(1)} ${up.join(' ')} ${dn.join(' ')}" fill="${color}" opacity=".12"/>`;
-  }
-  const lines = exMode === 'lin' ? line(key, '6 5', 1) : exMode === 'pct' ? line(key + '_hi', '6 5', 1) : line(key, '6 5', 1) + line(key + '_hi', '2 4', 1);
-  const every = Math.max(1, Math.ceil(n / 7));
-  const xl = all.map((x, i) => ((i % every === 0 && (n - 1 - i) >= every / 2 && Math.abs(i - r0) >= every / 2) || i === n - 1 || i === r0) ? `<text x="${X(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--muted)" ${i === r0 ? 'font-weight="700"' : ''}>${i === r0 ? 'Hoy' : esc(repDate(x.d))}</text>` : '').join('');
-  const today = `<line x1="${X(r0).toFixed(1)}" x2="${X(r0).toFixed(1)}" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-dasharray="2 3" opacity=".6"/>`;
-  const end = proj[proj.length - 1] || real[r0];
-  const endLbl = (v, dy) => `<text x="${(W - R + 6).toFixed(1)}" y="${(Y(v) + 4 + dy).toFixed(1)}" font-size="12" font-weight="700" fill="${color}">${repNum(Math.round(v))}</text>`;
-  const ends = proj.length ? (exMode === 'lin' ? endLbl(end[key], 0) : exMode === 'pct' ? endLbl(end[key + '_hi'], 0) : endLbl(end[key + '_hi'], Math.abs(Y(end[key + '_hi']) - Y(end[key])) < 16 ? -7 : 0) + endLbl(end[key], Math.abs(Y(end[key + '_hi']) - Y(end[key])) < 16 ? 9 : 0)) : '';
-  return `<svg class="gr-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Proyección de ${unit}">${grid}${band}${today}<polyline points="${realPts}" fill="none" stroke="${color}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>${lines}<circle cx="${X(r0).toFixed(1)}" cy="${Y(real[r0][key]).toFixed(1)}" r="4.5" fill="${color}"/>${ends}${xl}</svg>`;
-}
-
 function repExtrapolacion() {
   const c = REP.cache[EX_KEY];
   if (!REP.loading[EX_KEY] && !c) {
@@ -6238,23 +6211,22 @@ function repExtrapolacion() {
   const firstUser = R.first_user ? String(R.first_user).slice(0, 10) : S[0].d;
   const minD = S[0].d > firstUser ? S[0].d : firstUser;
   const yest = exAdd(today, -1);
+  /* períodos iguales a Resumen de la red y Crecimiento: 7 / 30 días / desde el inicio / elegir fechas (hoy no cuenta: está en curso) */
+  if (exQ !== 'custom') { exTo = yest; exFrom = exQ === 'all' ? minD : (exAdd(yest, -(+exQ - 1)) < minD ? minD : exAdd(yest, -(+exQ - 1))); }
   if (!exTo || exTo > yest || exTo < minD) exTo = yest;
   if (exFrom && exFrom < minD) exFrom = minD;
-  if (!exFrom || exFrom >= exTo) exFrom = exAdd(exTo, -13) < minD ? minD : exAdd(exTo, -13);
+  if (!exFrom || exFrom >= exTo) exFrom = exAdd(exTo, -29) < minD ? minD : exAdd(exTo, -29);
   const days = exDiff(exFrom, exTo) + 1;
   const at = (d) => { const p = S.find((x) => x.d === d); return p || (d < S[0].d ? { d, registered: 0, active: 0, access: 0, code: 0 } : S[S.length - 1]); };
   const nowP = at(today);
   const rr = exRate(at, exFrom, exTo, 'registered'), ra = exRate(at, exFrom, exTo, 'active'), rx = exRate(at, exFrom, exTo, 'access'), rc = exRate(at, exFrom, exTo, 'code');
   const horizon = exAddM(today, exMonths), H = exDiff(today, horizon);
 
-  /* proyección día a día (para el gráfico) y puntos de cierre de cada mes (para la tabla) */
+  /* proyección día a día (cierre de cada mes para la tabla) */
   const proj = [];
   for (let t = 1; t <= H; t++) {
     proj.push({ d: exAdd(today, t), registered: exProj(nowP.registered, rr, t, 'lin'), registered_hi: exProj(nowP.registered, rr, t, 'pct'), active: exProj(nowP.active, ra, t, 'lin'), active_hi: exProj(nowP.active, ra, t, 'pct'), access: exProj(nowP.access, rx, t, 'lin'), access_hi: exProj(nowP.access, rx, t, 'pct'), code: Math.max(0, exProj(nowP.code, rc, t, 'lin')), code_hi: Math.max(0, exProj(nowP.code, rc, t, 'pct')) });
   }
-  const realShow = S.filter((x) => x.d >= exAdd(exFrom, -Math.min(14, days)) && x.d <= today);
-  const step = Math.max(1, Math.ceil(proj.length / 120));
-  const projShow = proj.filter((x, i) => i % step === step - 1 || i === proj.length - 1);
   const end = proj[proj.length - 1];
   const perDay = (v) => (v >= 0 ? '+' : '−') + Math.abs(v).toLocaleString('es-AR', { maximumFractionDigits: 1 });
   const val = (k) => exMode === 'lin' || Math.round(end[k]) === Math.round(end[k + '_hi']) ? repNum(Math.round(end[k])) : exMode === 'pct' ? repNum(Math.round(end[k + '_hi'])) : `${repNum(Math.round(end[k]))} <span class="muted" style="font-weight:600">a</span> ${repNum(Math.round(end[k + '_hi']))}`;
@@ -6264,10 +6236,9 @@ function repExtrapolacion() {
   const exNote = exMode === 'lin'
     ? `<div class="card" style="margin:0 0 12px;padding:12px 16px"><p style="margin:0"><b>Ritmo constante:</b> calcula cuántos se sumaron por día en promedio durante el período base y supone que se sigue sumando esa misma cantidad todos los días. Con el período elegido entraron <b>${n1(rr.lin)} registros por día</b>, así que en un mes se sumarían unos <b>${repNum(Math.round(rr.lin * 30))}</b>.</p></div>`
     : `<div class="card" style="margin:0 0 12px;padding:12px 16px"><p style="margin:0"><b>Ritmo en aumento:</b> compara la primera mitad del período base con la segunda. Si el ritmo creció (por ejemplo, de 10 a 15 registros por día), supone que sigue acelerando a esa velocidad semana a semana, con un tope de +10% por semana y hasta llegar, como mucho, al doble del ritmo actual, para que no dé números irreales. Registrados y socios se miran por separado. Si el ritmo no creció, da lo mismo que ritmo constante. Necesita al menos 6 días de período base.</p><p class="hint" style="margin:6px 0 0">${days < 6 ? 'El período elegido tiene menos de 6 días, así que da lo mismo que ritmo constante.' : `En el período elegido: registros ${exAccTxt(rr)}; socios ${exAccTxt(ra)}.`}</p></div>`;
-  const quick = [[7, '7 días'], [14, '14 días'], [30, '30 días'], ['all', 'Desde el inicio']];
-  const isQ = (q) => exTo === yest && (q === 'all' ? exFrom === minD : exFrom === (exAdd(yest, -(q - 1)) < minD ? minD : exAdd(yest, -(q - 1))));
-  const controls = `<div class="rep-ctl"><span class="hint" style="margin:0">Período base:</span><div class="chips" role="group" aria-label="Período base">${quick.map(([q, l]) => `<button class="chip ${isQ(q) ? 'on' : ''}" data-exq="${q}" aria-pressed="${isQ(q)}">${q === 'all' ? l : 'Últimos ' + l}</button>`).join('')}</div>
-    <span class="rng"><label class="hint" style="margin:0">Desde <input type="date" data-exfrom value="${exFrom}" min="${minD}" max="${exAdd(exTo, -1)}"></label><label class="hint" style="margin:0">Hasta <input type="date" data-exto value="${exTo}" min="${exAdd(exFrom, 1)}" max="${yest}"></label></span></div>
+  const opts = [['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['all', 'Desde el inicio'], ['custom', 'Elegir fechas']];
+  const dates = exQ === 'custom' ? `<div class="rep-dates"><label>Desde <input type="date" data-exfrom value="${exFrom}" min="${minD}" max="${exAdd(exTo, -1)}"></label><label>Hasta <input type="date" data-exto value="${exTo}" min="${exAdd(exFrom, 1)}" max="${yest}"></label></div>` : '';
+  const controls = `<div class="rep-ctl"><span class="hint" style="margin:0">Período base:</span><div class="chips" role="group" aria-label="Período base">${opts.map(([m, l]) => `<button class="chip ${exQ === m ? 'on' : ''}" data-exq="${m}" aria-pressed="${exQ === m}">${l}</button>`).join('')}</div>${dates}</div>
     <div class="rep-ctl"><span class="hint" style="margin:0">Proyectar a:</span><div class="chips" role="group" aria-label="Horizonte">${[1, 3, 6, 12].map((m) => `<button class="chip ${exMonths === m ? 'on' : ''}" data-exm="${m}" aria-pressed="${exMonths === m}">${m} ${m === 1 ? 'mes' : 'meses'}</button>`).join('')}</div>
     <button class="btn sm sec" data-exreload>Actualizar</button></div>
     <div class="rep-ctl"><span class="hint" style="margin:0">Método de extrapolación:</span><div class="chips" role="group" aria-label="Método de extrapolación">${[['lin', 'Ritmo constante'], ['pct', 'Ritmo en aumento']].map(([k, l]) => `<button class="chip ${exMode === k ? 'on' : ''}" data-exmode="${k}" aria-pressed="${exMode === k}">${l}</button>`).join('')}</div></div>
@@ -6280,7 +6251,6 @@ function repExtrapolacion() {
     const cell = (k) => exMode === 'lin' || Math.round(p[k]) === Math.round(p[k + '_hi']) ? repNum(Math.round(p[k])) : exMode === 'pct' ? repNum(Math.round(p[k + '_hi'])) : `${repNum(Math.round(p[k]))} – ${repNum(Math.round(p[k + '_hi']))}`;
     rows.push(`<tr><td><b>${esc(exLbl(d))}</b><div class="hint">en ${m} ${m === 1 ? 'mes' : 'meses'}</div></td><td>${cell('registered')}</td><td><b>${cell('active')}</b></td><td><b>${cell('code')}</b></td><td>${cell('access')}</td></tr>`);
   }
-  const leg = exMode === 'both' ? `<div class="gr-leg"><span><i style="background:var(--muted)"></i>Real</span><span>- - - Ritmo constante</span><span>· · · Ritmo en aumento</span><span><i style="background:var(--terracota-claro);opacity:.5"></i>Entre los dos</span></div>` : `<div class="gr-leg"><span><i style="background:var(--muted)"></i>Real</span><span>- - - ${exMode === 'lin' ? 'Ritmo constante' : 'Ritmo en aumento'}</span></div>`;
 
   return controls + `<p class="hint rep-per">Toma el ritmo del <b>${esc(exLbl(exFrom))}</b> al <b>${esc(exLbl(exTo))}</b> (${days} días) y lo proyecta hasta el <b>${esc(exLong(horizon))}</b>.</p>
   <div class="grid g3 rep-grid">
@@ -6293,22 +6263,13 @@ function repExtrapolacion() {
     ${repCard('Socios por día', perDay(ra.lin), 'Promedio del período base')}
     ${repCard('Prueba con código por día', perDay(rc.lin), 'Cambio neto promedio: entran menos los que terminan la prueba')}
   </div>
-  <div class="grid g2 rep-two">
-    <div class="card" style="margin:0"><h2>Usuarios registrados</h2><p class="hint">Real hasta hoy y proyección.</p>${exChart(realShow, projShow, 'registered', 'var(--terracota)', 'usuarios')}${leg}</div>
-    <div class="card" style="margin:0"><h2>Socios con membresía activa</h2><p class="hint">Real hasta hoy y proyección.</p>${exChart(realShow, projShow, 'active', 'var(--ok)', 'socios')}${leg}</div>
-  </div>
-  <div class="grid g2 rep-two">
-    <div class="card" style="margin:0"><h2>Con acceso: socios + prueba con código</h2><p class="hint">Real hasta hoy y proyección.</p>${exChart(realShow, projShow, 'access', 'var(--terracota-oscuro)', 'con acceso')}${leg}</div>
-    <div class="card" style="margin:0"><h2>Por qué sumarlos</h2><p class="hint" style="margin-top:6px">Muchos nuevos entran con la prueba gratis de la app (código, por ejemplo PASITO30) y no pasan por Mercado Pago, así que no cuentan como socios aunque usen Cafeteando.</p>
-      <table style="margin-top:10px"><tr><td>Socios con membresía</td><td style="text-align:right"><b>${repNum(nowP.active)}</b></td></tr><tr><td>En prueba con código</td><td style="text-align:right"><b>${repNum(nowP.access - nowP.active)}</b></td></tr><tr><td><b>Con acceso hoy</b></td><td style="text-align:right"><b>${repNum(nowP.access)}</b></td></tr><tr><td>Proyectado al ${esc(exLbl(horizon))}</td><td style="text-align:right"><b>${val('access')}</b></td></tr></table></div>
-  </div>
   <div class="card"><h2>Proyección mes a mes</h2>${repTable(['Fecha', 'Usuarios registrados', 'Socios activos', 'En prueba con código', 'Socios + prueba con código'], rows)}</div>
   <p class="hint rep-note"><b>Cómo se calcula:</b> se mira cuánto crecieron los registrados y los socios activos en el período base y se supone que ese ritmo sigue igual. El método elegido se explica arriba, debajo de los filtros. No es un pronóstico: sirve para comparar ritmos ("si seguimos como en noviembre…"). Con pocas semanas de historia, o con períodos que incluyen un lanzamiento o una campaña, el resultado puede quedar muy alto. Los socios incluyen a quienes están en el mes gratis: hasta que pase el primer cobro (16/12/2026), la proyección de socios puede quedar inflada. El día de hoy no se usa como base porque todavía está en curso. Usa los mismos datos que Crecimiento (hasta 180 días hacia atrás). Actualizado ${fmtDT(c.at)}.</p>`;
 }
 
 document.addEventListener('click', (e) => {
   const q = e.target.closest('[data-exq]');
-  if (q) { const v = q.dataset.exq, c = REP.cache[EX_KEY], R = c && c.data; const t = String((R && R.today) || '').slice(0, 10); exTo = t ? exAdd(t, -1) : ''; exFrom = v === 'all' ? '0000-00-00' : (exTo ? exAdd(exTo, -(+v - 1)) : ''); render(); return; }
+  if (q) { exQ = q.dataset.exq; render(); return; }
   const m = e.target.closest('[data-exm]'); if (m) { exMonths = +m.dataset.exm; render(); return; }
   const md = e.target.closest('[data-exmode]'); if (md) { exMode = md.dataset.exmode; render(); return; }
   const rl = e.target.closest('[data-exreload]'); if (rl) { delete REP.cache[EX_KEY]; render(); }
