@@ -1975,6 +1975,7 @@ select.pol-fixed:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fi
 .cg-mktg input:checked+.cg-sw{background:var(--terracota)}.cg-mktg input:checked+.cg-sw:after{left:16px}.cg-mktg input:focus-visible+.cg-sw{outline:2px solid var(--terracota);outline-offset:2px}
 .cg-tip .cg-r.off{opacity:.45}.cg-tip .cg-mk em{font-style:normal;color:var(--terracota-claro);font-size:11px}.cg-empty{padding:30px 0;text-align:center}
 .rep-snap .rep-snap-tot{border-top:2px solid var(--line);padding-top:10px;margin-top:4px}.rep-snap .rep-snap-tot>b{font-size:18px;color:var(--terracota-oscuro)}
+.rep-mw tr.rep-more{display:none}.rep-mw.open tr.rep-more{display:table-row}.rep-morebtn{margin-top:10px}
 
 </style>
 </head>
@@ -5067,7 +5068,22 @@ const MP_ISSUE = {
 const MP_FIX = { activated: 'Se activó: había pagado pero no figuraba', cancelled: 'Pasó a cancelado: canceló desde Mercado Pago', past_due: 'Pasó a cobro rechazado' };
 let mpRunAt = 0;
 const repDaysLeft = (n) => `<b>${repNum(n)}</b> día${n === 1 ? '' : 's'}`;
+/* Membresías: cada tabla muestra 5 filas y un botón para ver el resto (pedido Julian 22/12) */
+const REP_MORE_OPEN = new Set();
+const repTableMore = (head, rows, max = 5) => {
+  if (rows.length <= max) return repTable(head, rows);
+  const key = head.join('|'), open = REP_MORE_OPEN.has(key);
+  const rs = rows.map((r, i) => (i < max ? r : r.replace('<tr', '<tr class="rep-more"')));
+  return `<div class="rep-mw${open ? ' open' : ''}">${repTable(head, rs)}<button class="btn sm sec rep-morebtn" data-repmore="${esc(key)}">${open ? 'Ver menos' : `Ver todos (${rows.length})`}</button></div>`;
+};
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-repmore]'); if (!b) return;
+  const k = b.dataset.repmore, w = b.closest('.rep-mw'), n = w.querySelectorAll('tr').length - 1;
+  if (REP_MORE_OPEN.has(k)) REP_MORE_OPEN.delete(k); else REP_MORE_OPEN.add(k);
+  const open = REP_MORE_OPEN.has(k); w.classList.toggle('open', open); b.textContent = open ? 'Ver menos' : `Ver todos (${n})`;
+});
 function repMembresias() {
+  const repTable = repTableMore;
   const k = repKey(), c = REP.cache[k];
   repLoad(false);
   const running = mpRunAt && Date.now() - mpRunAt < 30000;
