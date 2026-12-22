@@ -5132,7 +5132,7 @@ document.addEventListener('click', async (e) => {
 function liveReportes() {
   const cur = REP_MENU.find((m) => m[0] === repView) || REP_MENU[0];
   const menu = `<div class="rep-menu" role="tablist" aria-label="Reportes">${REP_MENU.map(([k, t, d, ok]) => `<button class="rep-btn ${repView === k ? 'on' : ''} ${ok ? '' : 'soon'}" ${ok ? `data-repv="${k}"` : 'disabled aria-disabled="true"'} role="tab" aria-selected="${repView === k}"><b>${t}</b><span>${d}</span>${ok ? '' : '<em>Próximamente</em>'}</button>`).join('')}</div>`;
-  const V = { red: repRed, crecimiento: repCrecimiento, extrapolacion: (typeof repExtrapolacion === 'function' ? repExtrapolacion : null), bienvenida: repBienvenida, ranking: repRanking, ficha: repFicha, socios: repSocios, membresias: repMembresias, barrios: repBarrios, alertas: repAlertas };
+  const V = { red: repRed, crecimiento: repCrecimiento, extrapolacion: (typeof repExtrapolacion === 'function' ? repExtrapolacion : null), bienvenida: repBienvenida, ranking: repRanking, ficha: repFicha, socios: repSocios, membresias: repMembresias, rechazados: (typeof repRechazados === 'function' ? repRechazados : null), barrios: repBarrios, alertas: repAlertas };
   const body = V[repView] ? V[repView]() : '';
   return `<div class="top"><div><h1>Reportes</h1><p class="muted">Elegí qué querés explorar.</p></div></div>${menu}<h2 class="rep-h">${cur[1]}</h2>${body}`;
 }
@@ -7659,6 +7659,52 @@ repCrecimiento = function () {
     ${nA ? `<label class="cg-mktg" data-cgmk><input type="checkbox" ${CG_MK ? 'checked' : ''}><span class="cg-sw"></span>Ver MKT <span class="muted">(${nA} acciones en el período)</span></label>` : ''}</div>`;
   return h.slice(0, a) + kpis + card + h.slice(d);
 };
+
+</script>
+<script>
+/* ===== Reportes → Pagos rechazados (pedido Julian 22/12) =====
+   Cada intento de cobro que Mercado Pago rechaza llega por webhook y queda en mp_webhook_log (payment_failed).
+   RPC admin_report_failed_payments: personas con al menos un rechazo, intentos (avisos a menos de 30 min = 1 intento),
+   estado actual y últimos intentos. Se actualiza solo cada 60 s mientras la página está abierta. Solo lee. */
+api.adminReportFailedPayments = () => api._rpc('admin_report_failed_payments', {});
+REP_RPC.rechazados = 'adminReportFailedPayments';
+(function () { const i = REP_MENU.findIndex((m) => m[0] === 'membresias'); REP_MENU.splice(i + 1, 0, ['rechazados', 'Pagos rechazados', 'Quién no pudo pagar, cuántas veces reintentó Mercado Pago y quién se recuperó. Se actualiza solo.', true]); })();
+
+const PR_STATE = {
+  retrying: ['Sigue reintentando', 'rep-warn', 'Sin acceso hasta que Mercado Pago logre cobrar'],
+  recovered: ['Se recuperó', 'ok', 'Después del rechazo, el cobro salió bien'],
+  cancelled: ['Canceló', '', 'Dio de baja la membresía después del rechazo'],
+  lost: ['Sin membresía', '', 'Mercado Pago dejó de reintentar o se cerró la suscripción'],
+  deleted: ['Borró la cuenta', '', ''],
+};
+const prDT = (s) => (s ? fmtDT(s) : '—');
+const prAgo = (s) => { if (!s) return ''; const m = Math.round((Date.now() - new Date(s).getTime()) / 60000); return m < 60 ? `hace ${Math.max(1, m)} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} día${Math.round(m / 1440) === 1 ? '' : 's'}`; };
+
+function repRechazados() {
+  const k = repKey(), c = REP.cache[k];
+  repLoad(false);
+  const controls = `<div class="rep-ctl"><button class="btn sm sec" data-repreload>Actualizar</button><span class="hint" style="margin:0">Se actualiza solo cada minuto${c ? ` · última vez ${fmtDT(c.at)}` : ''}.</span></div>`;
+  if (REP.error[k] && !c) return controls + `<div class="card"><p class="muted">${esc(REP.error[k])}</p></div>`;
+  if (!c) return controls + '<div class="card"><p class="muted">Cargando el reporte…</p></div>';
+  const R = c.data, K = R.k || {}, rows = R.rows || [], att = R.attempts || [];
+  const T = (typeof repTableMore === 'function') ? repTableMore : repTable;
+  const pill = (s) => { const p = PR_STATE[s] || [s, '', '']; return `<span class="badge ${p[1] === 'ok' ? 'b-aprobado' : p[1] === 'rep-warn' ? 'b-pendiente' : 'b-borrador'}">${esc(p[0])}</span>`; };
+  const last = att[0];
+  return controls + `<div class="grid g3 rep-grid">
+    ${repCard('Siguen reintentando', repNum(K.retrying), K.retrying ? `${repMoney(K.at_risk)} en cobros rechazados conocidos` : 'Nadie con cobro pendiente')}
+    ${repCard('Se recuperaron', repNum(K.recovered), 'Tuvieron un rechazo y después pagaron')}
+    ${repCard('Se perdieron', repNum(K.lost), 'Cancelaron, quedaron sin membresía o borraron la cuenta')}
+  </div>
+  <div class="card"><h2>Personas con cobro rechazado <span class="rep-count${K.retrying ? ' on' : ''}">${rows.length}</span></h2>
+    <p class="hint">Primero las que Mercado Pago sigue reintentando. "Intentos" cuenta cada vez que Mercado Pago probó cobrar y no pudo.</p>
+    ${rows.length ? T(['Socio', 'Estado', 'Intentos', 'Primer rechazo', 'Último rechazo', 'Monto'], rows.map((x) => `<tr><td>${x.email ? repWho(x) : '<span class="muted">Cuenta borrada</span>'}</td><td>${pill(x.state)}${x.state === 'recovered' && x.recovered_at ? `<div class="hint">Pagó el ${repFD(x.recovered_at)}</div>` : ''}</td><td><b>${repNum(x.attempts)}</b></td><td>${prDT(x.first_fail)}</td><td>${prDT(x.last_fail)}<div class="hint">${prAgo(x.last_fail)}</div></td><td>${x.amount != null ? repMoney(x.amount) : '—'}</td></tr>`)) : repOk('Sin cobros rechazados', 'Cuando Mercado Pago no pueda cobrarle a alguien, va a aparecer acá al instante.')}
+  </div>
+  <div class="card"><h2>Últimos intentos rechazados</h2><p class="hint">${last ? `El último fue ${prAgo(last.at)} (${fmtDT(last.at)}).` : ''} ${repNum(K.attempts_7d)} en los últimos 7 días.</p>
+    ${att.length ? T(['Fecha y hora', 'Socio'], att.map((x) => `<tr><td>${fmtDT(x.at)}</td><td>${x.email ? repWho(x) : '<span class="muted">Cuenta borrada</span>'}</td></tr>`)) : ''}
+  </div>
+  <p class="hint rep-note"><b>Cómo se calcula:</b> cada vez que Mercado Pago intenta cobrar una membresía y no puede, nos avisa en el momento y queda registrado. Mercado Pago reintenta solo durante varios días; si en ese lapso cobra, la persona pasa a "Se recuperó". Avisos que llegan con menos de 30 minutos de diferencia cuentan como un solo intento. El monto es el del cobro rechazado cuando Mercado Pago lo informa; si no, el último que pagó. Actualizado ${fmtDT(c.at)}.</p>`;
+}
+setInterval(() => { if (typeof view !== 'undefined' && view === 'admin' && aview === 'reportes' && repView === 'rechazados' && !document.hidden) { repLoad(true); } }, 60000);
 
 </script>
 </body>
