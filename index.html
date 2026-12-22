@@ -1954,6 +1954,7 @@ select.pol-fixed:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fi
 
 .tst-box summary{cursor:pointer;list-style:revert;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tst-box[open] summary{margin-bottom:12px}.tst-box{opacity:.92}
 .apv-logo{background:#fff}
+.gr-delta{margin-left:6px;font-size:12px;font-weight:600;white-space:nowrap}.gr-delta span+span{margin-left:5px}.gr-up{color:var(--ok)}.gr-dn{color:var(--bad)}
 
 </style>
 </head>
@@ -4997,9 +4998,16 @@ function repCrecimiento() {
     ${repCard('Cancelaciones', repNum(totCanc), 'Cancelaron la membresía (desde la app o en Mercado Pago)')}
     ${repCard('Pagos rechazados', repNum(totFail), 'Se rechazó el cobro y todavía no se pudo cobrar. Si después cobra, deja de contarse')}
   </div>` : ''}
-  <div class="card"><h2>Detalle por ${unitTxt}</h2>${repTable([grGrain === 'week' ? 'Semana del' : grGrain === 'month' ? 'Mes' : 'Día', 'Registrados', 'Nuevos registros', 'Cuentas borradas', 'Socios activos', 'En prueba con código', 'Altas'].concat(hasSplit ? ['Cancelaciones', 'Pagos rechazados'] : ['Bajas'], ['Conversión']),
-    S.slice().reverse().map((x) => `<tr><td><b>${esc(grLbl(x.start, grGrain === 'month'))}</b>${x === l && grGrain !== 'day' && isToday ? '<div class="hint">En curso</div>' : ''}</td><td>${repNum(x.registered)}</td><td>${x.new_registered ? '+' + repNum(x.new_registered) : '—'}</td><td>${x.deleted ? '−' + repNum(x.deleted) : '—'}</td><td><b>${repNum(x.active)}</b></td><td>${x.code_trial ? '<b>' + repNum(x.code_trial) + '</b>' : '—'}</td><td>${x.new_members ? '+' + repNum(x.new_members) : '—'}</td>${hasSplit ? `<td>${x.cancelled_members ? '−' + repNum(x.cancelled_members) : '—'}</td><td>${x.failed_members ? '−' + repNum(x.failed_members) : '—'}</td>` : `<td>${x.lost_members ? '−' + repNum(x.lost_members) : '—'}</td>`}<td>${x.registered ? (Math.round((x.active / x.registered) * 1000) / 10).toLocaleString('es-AR') + '%' : '—'}</td></tr>`))}</div>
-  <p class="hint rep-note"><b>Cómo se calcula:</b> "Registrados" cuenta los usuarios de la app (no incluye cuentas de comercios ni cuentas borradas). "Cuentas borradas" son las que el usuario eliminó desde la app en ese período: solo se cuentan, sin guardar quién era (registro desde el 21/11/2026). "Socios con membresía activa" son los que tienen la membresía paga que se renueva, sin contar vitalicios ni a quienes cancelaron y todavía tienen días; la historia se arma con los avisos de Mercado Pago y, desde ahora, con una foto diaria. Una "alta" es cuando alguien pasa a tener la membresía activa (volver a cobrar después de un rechazo no es alta nueva). Las bajas se separan en "cancelaciones" (la persona canceló) y "pagos rechazados" (se rechazó el cobro y no se pudo cobrar después; Mercado Pago reintenta, y si cobra deja de contarse como baja, también hacia atrás). Los días se cuentan en hora de Argentina. Actualizado ${fmtDT(c.at)}.</p>`;
+  <div class="card"><h2>Detalle por ${unitTxt}</h2>${repTable([grGrain === 'week' ? 'Semana del' : grGrain === 'month' ? 'Mes' : 'Día', 'Registrados', 'Nuevos registros', 'Cuentas borradas', 'Socios activos', 'En prueba con código'].concat(hasSplit ? ['Pagos rechazados'] : [], ['Conversión']),
+    S.slice().reverse().map((x) => `<tr><td><b>${esc(grLbl(x.start, grGrain === 'month'))}</b>${x === l && grGrain !== 'day' && isToday ? '<div class="hint">En curso</div>' : ''}</td><td>${repNum(x.registered)}</td><td>${x.new_registered ? '+' + repNum(x.new_registered) : '—'}</td><td>${x.deleted ? '−' + repNum(x.deleted) : '—'}</td><td><b>${repNum(x.active)}</b>${grDelta(x.new_members, hasSplit ? x.cancelled_members : x.lost_members)}</td><td>${x.code_trial ? '<b>' + repNum(x.code_trial) + '</b>' : '—'}</td>${hasSplit ? `<td>${x.failed_members ? '−' + repNum(x.failed_members) : '—'}</td>` : ''}<td>${x.registered ? (Math.round((x.active / x.registered) * 1000) / 10).toLocaleString('es-AR') + '%' : '—'}</td></tr>`))}</div>
+  <p class="hint rep-note"><b>Cómo se calcula:</b> "Registrados" cuenta los usuarios de la app (no incluye cuentas de comercios ni cuentas borradas). "Cuentas borradas" son las que el usuario eliminó desde la app en ese período: solo se cuentan, sin guardar quién era (registro desde el 21/11/2026). "Socios con membresía activa" son los que tienen la membresía paga que se renueva, sin contar vitalicios ni a quienes cancelaron y todavía tienen días; la historia se arma con los avisos de Mercado Pago y, desde ahora, con una foto diaria. Al lado de los socios activos, en verde las altas y en rojo las cancelaciones de ese período. Una "alta" es cuando alguien pasa a tener la membresía activa (volver a cobrar después de un rechazo no es alta nueva). Las bajas se separan en "cancelaciones" (la persona canceló) y "pagos rechazados" (se rechazó el cobro y no se pudo cobrar después; Mercado Pago reintenta, y si cobra deja de contarse como baja, también hacia atrás). Los días se cuentan en hora de Argentina. Actualizado ${fmtDT(c.at)}.</p>`;
+}
+
+/* altas (verde) y cancelaciones (rojo) dentro de la celda de socios activos */
+function grDelta(up, down) {
+  up = Number(up || 0); down = Number(down || 0);
+  if (!up && !down) return '';
+  return `<span class="gr-delta">${up ? `<span class="gr-up" title="Altas">+${repNum(up)}</span>` : ''}${down ? `<span class="gr-dn" title="Cancelaciones">−${repNum(down)}</span>` : ''}</span>`;
 }
 
 function grShow(hit) {
