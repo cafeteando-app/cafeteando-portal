@@ -7665,8 +7665,8 @@ repCrecimiento = function () {
   h = h.replace(/<div class="card mk-card">[\s\S]*?<\/div><\/div>(?=<div class="card"><h2>Detalle por)/, '');
   const a = h.indexOf('<div class="grid g2 rep-two">'), d = h.indexOf('<div class="card"><h2>Detalle por', a);
   if (a < 0 || d < 0) return h;
-  // los 3 KPIs de altas / cancelaciones / pagos rechazados van arriba del gráfico
-  const g3 = h.indexOf('<div class="grid g3 rep-grid">', a), kpis = g3 >= 0 && g3 < d ? h.slice(g3, d) : '';
+  // sin los 3 KPIs de altas / cancelaciones / pagos rechazados (pedido Julian 22/12)
+  const kpis = '';
   CG_SRC = S;
   const unitTxt = { day: 'día', week: 'semana', month: 'mes' }[grGrain];
   const st = String(S[0].start).slice(0, 10), en = String(S[S.length - 1].start).slice(0, 10);
