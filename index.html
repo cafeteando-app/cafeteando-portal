@@ -2357,11 +2357,17 @@ const api = (() => {
 
     // true / false si el servidor respondió; null si no se pudo consultar (red, servidor caído, token vencido)
     async isAdminSure() {
-      for (let i = 0; i < 3; i++) {
-        try { const { data, error } = await client.rpc('is_admin'); if (!error) return data === true; } catch (e) { /* reintenta */ }
-        try { await client.auth.refreshSession(); } catch (e) { /* ok */ }
-        await new Promise((r) => setTimeout(r, 700 * (i + 1)));
+      /* Al recargar, a veces la primera consulta falla (token renovándose o red lenta) y el portal mostraba el login
+         aunque la sesión seguía abierta. Ahora reintenta más y, si el servidor no responde, usa lo último que confirmó
+         para esa misma cuenta en este navegador (el servidor igual valida cada acción de admin). */
+      const uid = lastSession && lastSession.user && lastSession.user.id;
+      const memo = (v) => { try { if (v === true && uid) localStorage.setItem('cf_admin_uid', uid); else if (v === false) localStorage.removeItem('cf_admin_uid'); } catch (e) { /* sin storage */ } return v; };
+      for (let i = 0; i < 5; i++) {
+        try { const { data, error } = await client.rpc('is_admin'); if (!error) return memo(data === true); } catch (e) { /* reintenta */ }
+        if (i === 1) { try { await client.auth.refreshSession(); } catch (e) { /* ok */ } }
+        await new Promise((r) => setTimeout(r, 600 * (i + 1)));
       }
+      try { if (uid && localStorage.getItem('cf_admin_uid') === uid) return true; } catch (e) { /* sin storage */ }
       return null;
     },
 
@@ -4434,7 +4440,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&helpOpen&&!document
 ($('#skipcd')||{}).onclick=()=>{cooldownUntil=0;render();toast('Cooldown reiniciado (solo maqueta)')};
 setInterval(()=>{const e=$('[data-cd]');if(!e)return;const l=cooldownLeft();if(l<=0)render();else e.textContent=fmtLeft(l)},1000);
 if(api.live){api.init(liveAuthEvent).then(s=>{liveBoot(s);const h=(location.hash||'')+'&'+(location.search||'');if(!s&&!/type=recovery/.test(h)&&!liveInviteToken())render()}).catch(()=>{render();toast('No pudimos conectar con el servidor.')})}else render();
-if(api.live)setTimeout(()=>{if(document.querySelector('.boot')){render();toast('No pudimos conectar con el servidor.')}},12000);
+const bootChk=(t,more)=>setTimeout(()=>{if(document.querySelector('.boot')){if(more&&api.session&&api.session()){bootChk(13000,false);return}render();toast('No pudimos conectar con el servidor.')}},t);if(api.live)bootChk(12000,true);
 
 /* Fechas en formato dd/mm/aaaa (máscara) */
 function dIso(v){const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(v||'').trim());if(!m)return '';const d=+m[1],mo=+m[2],y=+m[3];const t=new Date(y,mo-1,d);if(t.getFullYear()!==y||t.getMonth()!==mo-1||t.getDate()!==d)return '';return m[3]+'-'+m[2]+'-'+m[1]}
