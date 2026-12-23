@@ -1976,6 +1976,16 @@ select.pol-fixed:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fi
 .cg-tip .cg-r.off{opacity:.45}.cg-tip .cg-mk em{font-style:normal;color:var(--terracota-claro);font-size:11px}.cg-empty{padding:30px 0;text-align:center}
 .rep-snap .rep-snap-tot{border-top:2px solid var(--line);padding-top:10px;margin-top:4px}.rep-snap .rep-snap-tot>b{font-size:18px;color:var(--terracota-oscuro)}
 .rep-mw tr.rep-more{display:none}.rep-mw.open tr.rep-more{display:table-row}.rep-morebtn{margin-top:10px}
+.rep-nav{display:flex;flex-direction:column;gap:2px;margin:4px 0 26px;padding:6px 18px;background:var(--blanco,#fff);border:1px solid var(--line);border-radius:16px}
+.rep-ng{display:flex;align-items:center;gap:18px;padding:10px 0}.rep-ng+.rep-ng{border-top:1px solid var(--line)}
+.rep-gl{flex:0 0 168px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.rep-tabs{display:flex;flex-wrap:wrap;gap:6px}
+.rep-tab{font:inherit;font-size:13.5px;font-weight:500;padding:7px 14px;border-radius:99px;border:1px solid transparent;background:transparent;color:var(--ink);cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.rep-tab:hover:not(:disabled){background:var(--crema-clara);border-color:var(--line)}
+.rep-tab.on{background:var(--terracota);border-color:var(--terracota);color:#fff;font-weight:600}
+.rep-tab:disabled{opacity:.5;cursor:default}
+.rep-hw{margin:0 0 14px}.rep-hw .rep-h{margin-bottom:2px}.rep-hd{margin:0}
+@media(max-width:700px){.rep-ng{flex-direction:column;align-items:flex-start;gap:6px}.rep-gl{flex:none}}
 
 </style>
 </head>
@@ -5131,10 +5141,16 @@ document.addEventListener('click', async (e) => {
 
 function liveReportes() {
   const cur = REP_MENU.find((m) => m[0] === repView) || REP_MENU[0];
-  const menu = `<div class="rep-menu" role="tablist" aria-label="Reportes">${REP_MENU.map(([k, t, d, ok]) => `<button class="rep-btn ${repView === k ? 'on' : ''} ${ok ? '' : 'soon'}" ${ok ? `data-repv="${k}"` : 'disabled aria-disabled="true"'} role="tab" aria-selected="${repView === k}"><b>${t}</b><span>${d}</span>${ok ? '' : '<em>Próximamente</em>'}</button>`).join('')}</div>`;
+  /* menú agrupado por tema, en pestañas compactas (pedido Julian 22/12); lo que no esté en un grupo va al final */
+  const groups = [['Red y locales', ['red', 'ranking', 'ficha', 'barrios', 'alertas']], ['Socios y crecimiento', ['crecimiento', 'extrapolacion', 'socios', 'primera', 'bienvenida']], ['Membresías y cobros', ['membresias', 'rechazados']]];
+  const used = new Set(groups.flatMap((g) => g[1])), rest = REP_MENU.filter((m) => !used.has(m[0])).map((m) => m[0]);
+  if (rest.length) groups.push(['Otros', rest]);
+  const tab = (k) => { const m = REP_MENU.find((x) => x[0] === k); if (!m) return ''; const [, t, d, ok] = m;
+    return `<button class="rep-tab ${repView === k ? 'on' : ''}" ${ok ? `data-repv="${k}"` : 'disabled aria-disabled="true"'} role="tab" aria-selected="${repView === k}" title="${esc(d)}">${t}</button>`; };
+  const menu = `<div class="rep-nav" role="tablist" aria-label="Reportes">${groups.map(([g, ks]) => `<div class="rep-ng"><span class="rep-gl">${g}</span><div class="rep-tabs">${ks.map(tab).join('')}</div></div>`).join('')}</div>`;
   const V = { red: repRed, crecimiento: repCrecimiento, extrapolacion: (typeof repExtrapolacion === 'function' ? repExtrapolacion : null), bienvenida: repBienvenida, ranking: repRanking, ficha: repFicha, socios: repSocios, membresias: repMembresias, rechazados: (typeof repRechazados === 'function' ? repRechazados : null), barrios: repBarrios, alertas: repAlertas };
   const body = V[repView] ? V[repView]() : '';
-  return `<div class="top"><div><h1>Reportes</h1><p class="muted">Elegí qué querés explorar.</p></div></div>${menu}<h2 class="rep-h">${cur[1]}</h2>${body}`;
+  return `<div class="top"><div><h1>Reportes</h1><p class="muted">Elegí qué querés explorar.</p></div></div>${menu}<div class="rep-hw"><h2 class="rep-h">${cur[1]}</h2><p class="hint rep-hd">${cur[2]}</p></div>${body}`;
 }
 
 /* eventos de la pestaña Reportes (se enganchan después de cada render) */
