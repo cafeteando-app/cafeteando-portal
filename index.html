@@ -4786,6 +4786,7 @@ function repAlertas() {
   const st = repState(); if (st.html) return st.html;
   const R = st.R, NR = R.no_red || [], SO = R.sold_out || [], IN = R.inactive || [], IC = R.incomplete || [];
   const n = R.days;
+  const alPer = String(R.to) === redIso(new Date()) ? `en los últimos ${n} días` : `entre el ${repFD(R.from)} y el ${repFD(R.to)}`;
   const sec = (id, t, cnt, desc, body) => `<div class="card rep-al" id="rep-al-${id}"><h2>${t} <span class="rep-count ${cnt ? 'on' : ''}">${cnt}</span></h2><p class="hint">${desc}</p>${body}</div>`;
   const pill = (id, t, cnt, of) => `<button type="button" class="card rep-k rep-pill ${cnt ? 'on' : ''}" data-repjump="rep-al-${id}"><div class="muted">${t}</div><div class="kpi">${cnt}</div><div class="hint">${of}</div></button>`;
   return st.controls + `<p class="hint rep-per">Revisa del <b>${repDate(R.from)}</b> al <b>${repDate(R.to)}</b> (${n} días).${R.exclude_test ? ' No incluye locales de prueba.' : ''}</p>
@@ -4795,11 +4796,11 @@ function repAlertas() {
     ${pill('inact', 'Socios inactivos', IN.length, `de ${repNum(R.members)} con membresía vigente`)}
     ${pill('datos', 'Fichas incompletas', IC.length, 'locales visibles con datos faltantes')}
   </div>
-  ${sec('sin', 'Locales sin canjes', NR.length, `Locales visibles en la app que no tuvieron ningún canje en los últimos ${n} días. Conviene darles difusión o revisar que su ficha esté completa.`,
+  ${sec('sin', 'Locales sin canjes', NR.length, `Locales visibles en la app que no tuvieron ningún canje ${alPer}. Conviene darles difusión o revisar que su ficha esté completa.`,
     NR.length ? repTable(['Local', 'Barrio', 'Último canje', 'En la red desde', 'Cupo diario'], NR.map((x) => { const s = repDaysSince(x.last_d); const nuevo = repDaysSince(x.added) != null && repDaysSince(x.added) < n; return `<tr><td><b>${esc(x.name)}</b>${nuevo ? '<div class="hint">Se sumó hace poco</div>' : ''}</td><td>${esc(x.neighborhood || '—')}</td><td>${x.last_d ? `${repFD(x.last_d)}<div class="hint">${repAgo(s)}</div>` : '<span class="muted">Nunca tuvo canjes</span>'}</td><td>${repFD(x.added)}</td><td>${repNum(x.stock)}</td></tr>`; })) : repOk('Todos los locales tuvieron canjes', 'Ningún local visible quedó sin movimiento en el período.'))}
-  ${sec('cupo', 'Locales con cupo agotado', SO.length, `Locales que llegaron a su cupo diario de cafés al menos un día en los últimos ${n} días. Si se repite, conviene proponerles subir el cupo.`,
+  ${sec('cupo', 'Locales con cupo agotado', SO.length, `Locales que llegaron a su cupo diario de cafés al menos un día ${alPer}. Si se repite, conviene proponerles subir el cupo.`,
     SO.length ? repTable(['Local', 'Barrio', 'Cupo diario', 'Días agotados', 'Último día agotado'], SO.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.neighborhood || '—')}</td><td>${repNum(x.stock)}</td><td><b>${repNum(x.days_out)}</b></td><td>${repFD(x.last_d)}</td></tr>`)) : repOk('Ningún local agotó su cupo', 'Hay cupo disponible de sobra en todos los locales.'))}
-  ${sec('inact', 'Socios inactivos', IN.length, `Socios con membresía vigente que no canjearon ningún café de socio en los últimos ${n} días (el café de bienvenida no cuenta). Un recordatorio puede ayudar a que vuelvan.`,
+  ${sec('inact', 'Socios inactivos', IN.length, `Socios con membresía vigente que no canjearon ningún café de socio ${alPer} (el café de bienvenida no cuenta). Un recordatorio puede ayudar a que vuelvan.`,
     IN.length ? repTable(['Socio', 'Estado', 'Último canje', 'Renueva / vence'], IN.map((x) => `<tr><td>${repWho(x)}</td><td>${repKind(x.kind)}</td><td>${x.last_d ? `${repFD(x.last_d)}<div class="hint">${repAgo(repDaysSince(x.last_d))}</div>` : '<span class="muted">Nunca canjeó</span>'}</td><td>${x.kind === 'vitalicio' ? '<span class="muted">No vence</span>' : repFD(x.ren)}</td></tr>`)) : repOk('Todos los socios están activos', 'Cada socio con membresía vigente canjeó al menos un café.'))}
   ${sec('datos', 'Fichas incompletas', IC.length, 'Locales visibles en la app a los que les falta información. Una ficha completa atrae más visitas.',
     IC.length ? repTable(['Local', 'Barrio', 'Qué falta'], IC.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.neighborhood || '—')}</td><td>${(x.issues || []).map((i) => `<span class="badge b-pendiente rep-iss">${esc(i)}</span>`).join(' ')}</td></tr>`)) : repOk('Todas las fichas están completas', 'Ningún local visible tiene datos faltantes.'))}
@@ -7727,6 +7728,64 @@ function repRechazados() {
   <p class="hint rep-note"><b>Cómo se calcula:</b> cada vez que Mercado Pago intenta cobrar una membresía y no puede, nos avisa en el momento y queda registrado. Mercado Pago reintenta solo durante varios días; si en ese lapso cobra, la persona pasa a "Se recuperó". Avisos que llegan con menos de 30 minutos de diferencia cuentan como un solo intento. El monto es el del cobro rechazado cuando Mercado Pago lo informa; si no, el último que pagó. Actualizado ${fmtDT(c.at)}.</p>`;
 }
 setInterval(() => { if (typeof view !== 'undefined' && view === 'admin' && aview === 'reportes' && repView === 'rechazados' && !document.hidden) { repLoad(true); } }, 60000);
+
+</script>
+<script>
+/* ===== Reportes: período unificado =====
+   Ranking, Ficha por local, Barrios, Socios, Café de bienvenida, Primera visita y Alertas usan el mismo selector que Resumen y Crecimiento:
+   Últimos 7 días / Últimos 30 días / Desde el inicio / Elegir fechas.
+   Las RPC reciben p_from / p_to (fechas de Argentina). Membresías y Pagos rechazados quedan sin filtro (estado de hoy). */
+let repQ = '30', repQFrom = '', repQTo = '';
+const REP_START = '2026-11-07'; /* primer canje: "Desde el inicio" arranca acá */
+const REP_Q_VIEWS = ['ranking', 'ficha', 'barrios', 'socios', 'bienvenida', 'primera', 'alertas'];
+function repQRange() {
+  const today = redIso(new Date());
+  if (repQ === 'all') return { from: REP_START, to: today };
+  if (repQ === 'custom' && !(repQFrom && repQTo)) return null;
+  return redRange(repQ, repQFrom, repQTo);
+}
+const repQSpan = (r) => Math.max(1, Math.round((Date.parse(r.to + 'T12:00:00Z') - Date.parse(r.from + 'T12:00:00Z')) / 864e5) + 1);
+const repQArgs = () => { const r = repQRange() || redRange('30'); return { p_from: r.from, p_to: r.to, p_days: Math.min(366, repQSpan(r)) }; };
+
+api.adminReportMembers = (d, ex) => api._rpc('admin_report_members', Object.assign(repQArgs(), { p_exclude_test: ex }));
+api.adminReportAlerts = (d, ex) => api._rpc('admin_report_alerts', Object.assign(repQArgs(), { p_exclude_test: ex }));
+api.adminReportRanking = (d, ex) => api._rpc('admin_report_ranking', Object.assign(repQArgs(), { p_exclude_test: ex }));
+api.adminReportBarrios = (d, ex) => api._rpc('admin_report_barrios', Object.assign(repQArgs(), { p_exclude_test: ex }));
+api.adminReportCafe = (d, ex) => api._rpc('admin_report_cafe', Object.assign(repQArgs(), { p_cafe: repCafe || null, p_exclude_test: ex }));
+api.adminReportWelcome = (d, ex) => api._rpc('admin_report_welcome', Object.assign(repQArgs(), { p_exclude_test: ex }));
+api.adminReportFirstVisit = () => { const a = repQArgs(); return api._rpc('admin_report_first_visit', { p_from: a.p_from, p_to: a.p_to, p_days: a.p_days }); };
+
+function repQChips(extra) {
+  const t = redIso(new Date()), r = repQRange() || {};
+  const opts = [['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['all', 'Desde el inicio'], ['custom', 'Elegir fechas']];
+  const dates = repQ === 'custom' ? `<div class="rep-dates"><label>Desde <input type="date" data-repqfrom value="${esc(repQFrom || r.from || '')}" max="${t}"></label><label>Hasta <input type="date" data-repqto value="${esc(repQTo || r.to || t)}" max="${t}"></label></div>` : '';
+  return `<div class="rep-ctl"><div class="chips" role="group" aria-label="Período">${opts.map(([m, l]) => `<button class="chip ${repQ === m ? 'on' : ''}" data-repq="${m}" aria-pressed="${repQ === m}">${l}</button>`).join('')}</div>${dates}${extra || ''}</div>`;
+}
+
+const _rqKey = repKey;
+repKey = function () { const k = _rqKey(); if (!REP_Q_VIEWS.includes(repView)) return k; const r = repQRange(); return k + '|q:' + repQ + '|' + (r ? r.from + '|' + r.to : 'pend'); };
+
+const _rqControls = repControls;
+repControls = function () {
+  if (!REP_Q_VIEWS.includes(repView)) return _rqControls();
+  return repQChips(`<label class="rep-chk"><input type="checkbox" data-repex ${repExTest ? 'checked' : ''}> Excluir locales de prueba</label><button class="btn sm sec" data-repreload>Actualizar</button>`);
+};
+
+const _rqState = repState;
+repState = function () {
+  if (REP_Q_VIEWS.includes(repView) && !repQRange()) return { html: repControls() + '<div class="card"><p class="muted">Elegí la fecha de inicio y la de fin.</p></div>' };
+  return _rqState();
+};
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-repq]'); if (!b) return;
+  repQ = b.dataset.repq; render();
+});
+document.addEventListener('change', (e) => {
+  const f = e.target.closest && e.target.closest('[data-repqfrom],[data-repqto]'); if (!f) return;
+  if (f.hasAttribute('data-repqfrom')) repQFrom = f.value; else repQTo = f.value;
+  render();
+});
 
 </script>
 </body>
