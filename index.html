@@ -1987,6 +1987,18 @@ select.pol-fixed:disabled{opacity:1;cursor:default;color:inherit;-webkit-text-fi
 .rep-hw{margin:0 0 14px}.rep-hw .rep-h{margin-bottom:2px}.rep-hd{margin:0}
 @media(max-width:700px){.rep-ng{flex-direction:column;align-items:flex-start;gap:6px}.rep-gl{flex:none}}
 
+/* ===== Doble verificación de administración ===== */
+.mfa-code,.shell.ad .mfa-code{font-size:24px;letter-spacing:.35em;text-align:center;font-variant-numeric:tabular-nums}
+.mfa-code::placeholder{opacity:.35}
+.mfa-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mfa-ol{margin:8px 0 14px;padding-left:20px;line-height:1.6}
+.mfa-qr{background:#fff;border-radius:14px;padding:12px;width:max-content;margin:0 auto 12px;border:1px solid var(--line)}
+.mfa-qr img{display:block}
+.mfa-key{margin-bottom:14px;text-align:center}
+.mfa-key summary{cursor:pointer;font-size:13.5px;color:var(--muted)}
+.mfa-key code{display:block;margin-top:6px;font-size:14px;overflow-wrap:anywhere}
+@media(max-width:800px),(max-height:780px){.auth2 .a2-in.mfa-in .a2-h1{margin-bottom:18px}}
+
 </style>
 </head>
 <body>
@@ -2186,7 +2198,7 @@ const api = (() => {
         if (m === 'EMAIL_NOT_CONFIRMED') return { ok: false, notConfirmed: true };
         return { ok: false, error: m };
       }
-      if (!isMerchant(data.user) && !isStaff(data.user) && !(await this.isAdmin())) {
+      if (!isMerchant(data.user) && !isStaff(data.user) && !this.mfaPending() && !(await this.isAdmin())) {
         await client.auth.signOut({ scope: 'local' });
         return { ok: false, error: MSG_SOCIO };
       }
@@ -2430,6 +2442,7 @@ async function liveForgot(btn) {
 
 async function liveUpdatePassword(btn) {
   authError('');
+  if (api.mfaPending()) { mfaGate('reset'); return; } // cuenta de administración con celular registrado: falta el código
   authBusy(btn, true);
   try {
     const r = await api.updatePassword(FD.r_p1 || '');
@@ -2489,6 +2502,7 @@ async function liveAfterLogin(fromVerify) {
   try { await _liveAfterLoginRun(fromVerify); } finally { _alBusy = false; }
 }
 async function _liveAfterLoginRun(fromVerify) {
+  if (api.mfaPending()) { mfaGate('panel'); return; } // cuenta de administración con celular registrado: falta el código
   try { if (await api.isAdminSure()) { await liveLoadRequests(); await liveLoadAdmin(); view = 'admin'; aview = 'lista'; render(); return; } } catch (e) { /* sigue como comercio */ }
   if (api.isStaff(api.user())) { await staffEnter(); return; }
   const tk = liveInviteToken();
@@ -2867,14 +2881,208 @@ async function liveSetActive(r, active) {
 
 </script>
 <script>
+/* ===== Doble verificación de la cuenta de administración (código de 6 dígitos, TOTP de Supabase) =====
+   Solo aplica a una cuenta que tenga un celular registrado, y solo se puede registrar desde el panel de admin (Equipo).
+   Para comercios y encargados no cambia nada: la comprobación es local (no hace consultas) y siempre da "no hace falta".
+   Pide el código después de la contraseña, al recargar si quedó a medias, y antes de guardar una contraseña nueva. */
+const mfaTotp = (u) => ((u && u.factors) || []).filter((f) => f.factor_type === 'totp' && f.status === 'verified');
+const MFA_LAST = 'cf_mfa_last'; // último celular usado en este navegador: se prueba primero
+let mfaNext = 'panel';          // qué sigue después del código: 'panel' o 'reset' (contraseña nueva)
+let mfaListAt = 0;
+
+function mfaAal(sess) {
+  try { return JSON.parse(atob(sess.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).aal || 'aal1'; } catch (e) { return 'aal1'; }
+}
+function mfaErr(e) {
+  const c = (e && (e.code || e.error_code)) || '';
+  if (c === 'mfa_verification_failed' || c === 'mfa_challenge_expired') return 'El código no es correcto o ya cambió. Fijate en la app cuál es el actual y probá de nuevo.';
+  if (c === 'session_not_found' || c === 'session_expired') return 'La sesión venció. Volvé a iniciar sesión.';
+  return api.errMsg(e);
+}
+
+Object.assign(api, {
+  // true si la cuenta tiene un celular registrado y esta sesión todavía no pasó el código
+  mfaPending() { const s = this.session(); return !!s && mfaTotp(s.user).length > 0 && mfaAal(s) !== 'aal2'; },
+  mfaPhones() { return mfaTotp(this.user()); },
+
+  // Prueba el código contra los celulares registrados (Juli y Lu usan la misma cuenta, no hace falta elegir cuál)
+  async mfaCheck(code) {
+    let last = ''; try { last = localStorage.getItem(MFA_LAST) || ''; } catch (e) { /* sin storage */ }
+    const phones = this.mfaPhones().sort((a, b) => (b.id === last) - (a.id === last));
+    let error = null;
+    for (const f of phones) {
+      const r = await this._client().auth.mfa.challengeAndVerify({ factorId: f.id, code });
+      if (!r.error) { try { localStorage.setItem(MFA_LAST, f.id); } catch (e) { /* ok */ } return { ok: true }; }
+      error = r.error;
+      if (error.code !== 'mfa_verification_failed' && error.status !== 422) break; // red, límite de intentos o sesión vencida
+    }
+    return { ok: false, error: mfaErr(error) };
+  },
+
+  async mfaStart(name) {
+    const mfa = this._client().auth.mfa;
+    const l = await mfa.listFactors();
+    if (l.error) return { ok: false, error: mfaErr(l.error) };
+    // altas que quedaron a medias: no sirven para entrar y bloquean el nombre
+    for (const f of l.data.all.filter((x) => x.factor_type === 'totp' && x.status !== 'verified')) await mfa.unenroll({ factorId: f.id });
+    const used = l.data.totp.map((f) => f.friendly_name);
+    let nm = name, i = 2;
+    while (used.includes(nm)) nm = `${name} ${i++}`;
+    const { data, error } = await mfa.enroll({ factorType: 'totp', friendlyName: nm, issuer: 'Cafeteando' });
+    return error ? { ok: false, error: mfaErr(error) } : { ok: true, id: data.id, qr: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(data.totp.qr_code.slice(data.totp.qr_code.indexOf('<'))), secret: data.totp.secret, name: nm };
+  },
+  async mfaConfirm(id, code) {
+    const { error } = await this._client().auth.mfa.challengeAndVerify({ factorId: id, code });
+    if (error) return { ok: false, error: mfaErr(error) };
+    try { localStorage.setItem(MFA_LAST, id); } catch (e) { /* ok */ }
+    await this._client().auth.refreshSession();
+    return { ok: true };
+  },
+  async mfaRemove(id) {
+    const { error } = await this._client().auth.mfa.unenroll({ factorId: id });
+    if (error) return { ok: false, error: mfaErr(error) };
+    await this._client().auth.refreshSession();
+    return { ok: true };
+  },
+});
+
+/* ---------- Pantalla del código ---------- */
+function mfaGate(next) { mfaNext = next; view = 'mfa'; render(); const i = document.getElementById('mfa_code'); if (i) i.focus(); }
+
+const mfaInput = (id) => `<div class="field"><label for="${id}">Código de 6 dígitos</label><input id="${id}" class="mfa-code" data-mfa-in inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000" aria-describedby="err-${id}"><div class="ferr" id="err-${id}" role="alert"></div></div>`;
+
+function mfaV() {
+  return authFrame(`<h2 style="font-size:24px">Ingresá el código</h2><p class="muted" style="margin:8px 0 16px">Abrí Google Authenticator en tu celular y escribí el código que figura en <b style="color:var(--ink)">Cafeteando</b>.</p>
+<form novalidate data-mfa-form onsubmit="return false">${mfaInput('mfa_code')}<button type="submit" class="btn" style="width:100%">${mfaNext === 'reset' ? 'Confirmar y guardar contraseña' : 'Entrar al panel'}</button></form>
+<p class="hint" style="margin-top:16px;text-align:center">El código cambia cada 30 segundos.<br><a href="#" data-mfa-exit>Volver a iniciar sesión</a></p>`, { h1: '<h1 class="a2-h1">Un paso más para entrar a <span class="gword">Cafeteando</span></h1>', lead: 'Acceso de administración.', cls: 'mfa-in' });
+}
+
+let mfaBusy = false;
+async function mfaSubmit(form) {
+  const inp = form.querySelector('[data-mfa-in]'), err = form.querySelector('.ferr'), btn = form.querySelector('button[type=submit]');
+  const code = inp.value.replace(/\D/g, '');
+  if (mfaBusy) return;
+  if (code.length !== 6) { err.textContent = 'Escribí los 6 dígitos del código.'; inp.focus(); return; }
+  err.textContent = ''; mfaBusy = true; authBusy(btn, true);
+  try {
+    const r = await api.mfaCheck(code);
+    if (!r.ok) { err.textContent = r.error; inp.value = ''; inp.focus(); return; }
+    if (mfaNext === 'reset') { view = 'reset'; render(); await liveUpdatePassword(document.querySelector('[data-rpsave]')); } else await liveAfterLogin(false);
+  } catch (e) { err.textContent = api.errMsg(e); } finally { mfaBusy = false; authBusy(btn, false); }
+}
+
+/* ---------- Equipo: celulares registrados ---------- */
+function mfaCard() {
+  if (!api.live) return '';
+  if (Date.now() - mfaListAt > 8000) {
+    mfaListAt = Date.now();
+    const was = JSON.stringify(api.mfaPhones().map((f) => f.id));
+    api._client().auth.mfa.listFactors().then((l) => {
+      if (l.error || JSON.stringify(l.data.totp.map((f) => f.id)) === was) return;
+      return api._client().auth.refreshSession().then(() => { if (view === 'admin' && aview === 'equipo' && !document.querySelector('[data-modal]')) render(); });
+    }).catch(() => { /* se reintenta al volver a abrir Equipo */ });
+  }
+  const P = api.mfaPhones();
+  return `<div class="card" style="margin-top:16px"><div class="mfa-head"><h2>Doble verificación</h2><span class="badge ${P.length ? 'b-aprobado' : 'b-borrador'}">${P.length ? 'Activada' : 'Desactivada'}</span></div>
+  <p class="muted" style="margin:4px 0 12px">${P.length ? 'Al iniciar sesión, además de la contraseña, el panel pide un código que aparece en uno de estos celulares.' : 'Sumá un segundo paso al ingreso: además de la contraseña, un código que solo aparece en tu celular. Los locales no ven ningún cambio.'}</p>
+  ${P.length ? `<table><tr><th>Celular</th><th>Registrado</th><th></th></tr>${P.map((f) => `<tr><td><b>${esc(f.friendly_name || 'Celular')}</b></td><td>${fmtDT(f.created_at)}</td><td>${P.length > 1 ? `<button class="btn sm bad" data-mfa-del="${esc(f.id)}">Quitar</button>` : ''}</td></tr>`).join('')}</table>` : ''}
+  ${P.length === 1 ? '<p class="hint" style="margin-top:10px">Conviene registrar también el otro celular: si perdés este, entrás con el otro.</p>' : ''}
+  <button class="btn sm ${P.length ? 'sec' : ''}" style="margin-top:12px" data-mfa-add>${P.length ? '+ Agregar otro celular' : 'Activar doble verificación'}</button></div>`;
+}
+
+function mfaAddModal() {
+  const m = document.createElement('div');
+  m.style.cssText = 'position:fixed;inset:0;background:#2b1d1699;z-index:90;display:grid;place-items:center;padding:16px;overflow:auto';
+  document.body.append(m);
+  let enr = null, busy = false, done = false;
+  const taken = api.mfaPhones().map((f) => f.friendly_name);
+  const close = () => {
+    m.remove();
+    if (enr && !done) api._client().auth.mfa.unenroll({ factorId: enr.id }).catch(() => { /* se limpia en el próximo intento */ });
+    if (done) render();
+  };
+  const foot = (b) => `<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px">${b}</div>`;
+  const step1 = () => {
+    m.innerHTML = `<div class="card" style="max-width:460px;width:100%;margin:0"><h2>Registrar un celular</h2>
+      <p class="muted" style="margin:6px 0 14px">Antes de seguir, instalá <b>Google Authenticator</b> en ese celular. Es gratis y está en App Store y Google Play.</p>
+      <div class="field"><label for="mfa_who">¿De quién es el celular?</label><select id="mfa_who">${['Juli', 'Lu'].map((n) => `<option ${n === 'Lu' && taken.includes('Juli') && !taken.includes('Lu') ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+      <div class="ferr" role="alert"></div>${foot('<button class="btn sec" data-mfa-x>Cancelar</button><button class="btn" data-mfa-go>Seguir</button>')}</div>`;
+    mountModal(m);
+  };
+  const step2 = () => {
+    m.innerHTML = `<div class="card" style="max-width:460px;width:100%;margin:0"><h2>Escaneá el código QR</h2>
+      <ol class="mfa-ol"><li>En Google Authenticator, tocá <b>+</b> y después <b>Escanear un código QR</b>.</li><li>Apuntá la cámara a esta imagen.</li><li>Escribí acá abajo los 6 dígitos que aparecen.</li></ol>
+      <div class="mfa-qr"><img alt="Código QR para registrar el celular" width="180" height="180"></div>
+      <details class="mfa-key"><summary>¿No podés escanearlo?</summary><p class="hint">En la app elegí «Ingresar clave de configuración» y copiá esta clave. No la compartas.</p><code>${esc(enr.secret.replace(/(.{4})/g, '$1 ').trim())}</code></details>
+      <form novalidate data-mfa-enroll onsubmit="return false">${mfaInput('mfa_new')}${foot('<button type="button" class="btn sec" data-mfa-x>Cancelar</button><button type="submit" class="btn">Registrar celular</button>')}</form></div>`;
+    m.querySelector('.mfa-qr img').src = enr.qr;
+    mountModal(m);
+    setTimeout(() => { const i = m.querySelector('#mfa_new'); if (i) i.focus(); }, 30);
+  };
+  const step3 = () => {
+    const n = api.mfaPhones().length;
+    m.innerHTML = `<div class="card" style="max-width:440px;width:100%;margin:0;text-align:center"><h2>Listo, celular registrado</h2>
+      <p class="muted" style="margin:8px 0 14px">Quedó como <b>${esc(enr.name)}</b>. Desde ahora, al iniciar sesión el panel te va a pedir el código.${n < 2 ? ' Registrá también el otro celular para tener un respaldo.' : ''}</p>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn" data-mfa-x>Entendido</button></div></div>`;
+    mountModal(m);
+  };
+  const setErr = (t) => { const e = m.querySelector('.ferr'); if (e) e.textContent = t || ''; };
+  m.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-mfa-x]')) { close(); return; }
+    const go = e.target.closest('[data-mfa-go]');
+    if (!go || busy) return;
+    busy = true; authBusy(go, true); setErr('');
+    try {
+      const r = await api.mfaStart(m.querySelector('#mfa_who').value);
+      if (!r.ok) setErr(r.error); else { enr = r; if (m.isConnected) step2(); else close(); }
+    } catch (x) { setErr(api.errMsg(x)); } finally { busy = false; authBusy(go, false); }
+  });
+  m.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (busy || !enr) return;
+    const inp = m.querySelector('#mfa_new'), btn = m.querySelector('button[type=submit]'), code = inp.value.replace(/\D/g, '');
+    if (code.length !== 6) { setErr('Escribí los 6 dígitos del código.'); return; }
+    busy = true; authBusy(btn, true); setErr('');
+    try {
+      const r = await api.mfaConfirm(enr.id, code);
+      if (!r.ok) { setErr(r.error); inp.value = ''; inp.focus(); return; }
+      done = true; step3();
+    } catch (x) { setErr(api.errMsg(x)); } finally { busy = false; authBusy(btn, false); }
+  });
+  m.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  step1();
+}
+
+document.addEventListener('submit', (e) => { if (e.target.matches('[data-mfa-form]')) { e.preventDefault(); mfaSubmit(e.target); } });
+document.addEventListener('input', (e) => {
+  if (!e.target.matches('[data-mfa-in]')) return;
+  const v = e.target.value.replace(/\D/g, '').slice(0, 6);
+  if (v !== e.target.value) e.target.value = v;
+  if (v.length === 6 && e.target.id === 'mfa_code') mfaSubmit(e.target.form); // al completar los 6 dígitos entra solo
+});
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest ? e.target : null; if (!t) return;
+  if (t.closest('[data-mfa-exit]')) { e.preventDefault(); clearRecovery(); delete FD.r_p1; delete FD.r_p2; await api.signOut(); tab = 'login'; view = 'auth'; render(); return; }
+  if (t.closest('[data-mfa-add]')) { mfaAddModal(); return; }
+  const d = t.closest('[data-mfa-del]');
+  if (d) {
+    const f = api.mfaPhones().find((x) => x.id === d.dataset.mfaDel); if (!f) return;
+    confirmModal({ title: `¿Quitar el celular de ${esc(f.friendly_name || 'la lista')}?`, text: 'Los códigos de ese celular dejan de servir para entrar al panel.', ok: 'Quitar celular', danger: true, onOk: async () => {
+      const r = await api.mfaRemove(f.id); render(); toast(r.ok ? 'Quitaste el celular.' : r.error);
+    } });
+  }
+});
+
+</script>
+<script>
 /* Render principal, barra de demo y marco de login/registro */
 function render(){
- document.documentElement.dataset.theme=(['auth','onb','verify','expired','forgot','reset','invite','staffinv'].includes(view))?'light':panelTheme;
+ document.documentElement.dataset.theme=(['auth','onb','verify','expired','forgot','reset','invite','staffinv','mfa'].includes(view))?'light':panelTheme;
  document.querySelectorAll('.demo [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
- $('#app').innerHTML= view==='auth'?authV(): view==='admin'?adminV(): view==='onb'?onbV(): view==='verify'?verifyV(): view==='expired'?expiredV(): view==='forgot'?forgotV(): view==='reset'?resetV(): view==='invite'?inviteV(): view==='staffinv'?staffInvV(): view==='staff'?staffV(): merchV();
+ $('#app').innerHTML= view==='auth'?authV(): view==='admin'?adminV(): view==='onb'?onbV(): view==='verify'?verifyV(): view==='expired'?expiredV(): view==='forgot'?forgotV(): view==='reset'?resetV(): view==='invite'?inviteV(): view==='staffinv'?staffInvV(): view==='staff'?staffV(): view==='mfa'?mfaV(): merchV();
  const _dm=document.querySelector('.demo');document.documentElement.style.setProperty('--demoh',(_dm?_dm.offsetHeight:0)+'px');document.documentElement.classList.remove('noscroll');
  bind();
- try{const r=(typeof readyNow==='function')&&!['auth','admin','onb','verify','expired','forgot','reset','invite','staffinv','staff'].includes(view)&&readyNow();if(r&&!readyPrev&&(mview==='cafe'||mview==='disp'))toast('¡Listo! Completaste todos los pasos. Ya podés enviar tu adhesión a revisión.');readyPrev=!!r}catch(e){}
+ try{const r=(typeof readyNow==='function')&&!['auth','admin','onb','verify','expired','forgot','reset','invite','staffinv','staff','mfa'].includes(view)&&readyNow();if(r&&!readyPrev&&(mview==='cafe'||mview==='disp'))toast('¡Listo! Completaste todos los pasos. Ya podés enviar tu adhesión a revisión.');readyPrev=!!r}catch(e){}
  try{if(typeof tourAuto==='function')tourAuto()}catch(e){}
 }
 document.querySelectorAll('.demo [data-v]').forEach(b=>b.onclick=()=>{
@@ -3813,7 +4021,7 @@ adminEquipo = function () {
   <p class="hint" style="margin-top:8px">La persona tiene que crear su cuenta en el portal con ese mismo email y verificarlo.</p></div>
   <div class="card"><h2>Qué cambios necesitan revisión</h2><p class="muted" style="margin:4px 0 12px">Cuando un local ya aprobado cambia estos datos: "Directo" se publica al instante; "Revisión" espera tu aprobación. Café del canje, take away y menú del local se publican siempre directo.</p>
   <table><tr><th>Dato</th><th>Cómo se publica</th></tr>${P.map((f) => `<tr><td>${esc(f.label)}</td><td><select data-pol="${esc(f.field)}" aria-label="${esc(f.label)}"><option value="review" ${f.mode === 'review' ? 'selected' : ''}>Revisión</option><option value="direct" ${f.mode === 'direct' ? 'selected' : ''}>Directo</option></select></td></tr>`).join('')}${['Café del canje', 'Take away', 'Menú del local (link)'].map((l) => `<tr><td>${l}</td><td><select disabled class="pol-fixed" aria-label="${l}: siempre directo" title="Siempre se publica directo"><option selected>Directo</option></select></td></tr>`).join('')}</table></div>
-  <div class="card"><h2>Registro de actividad</h2><table><tr><th>Fecha</th><th>Quién</th><th>Café</th><th>Qué hizo</th></tr>${A.length ? A.map((a) => `<tr><td>${fmtDT(a.at)}</td><td><b>${esc(adminName(a.actor_email, a.detail))}</b></td><td>${a.cafe ? esc(a.cafe) : '<span class="muted">—</span>'}</td><td>${esc(ACT_TXT[a.action] || a.action)}${a.detail && a.detail.email ? ': ' + esc(a.detail.email) : ''}</td></tr>`).join('') : '<tr><td colspan="4" class="muted">Todavía no hay actividad.</td></tr>'}</table></div>` + adminPwCard();
+  <div class="card"><h2>Registro de actividad</h2><table><tr><th>Fecha</th><th>Quién</th><th>Café</th><th>Qué hizo</th></tr>${A.length ? A.map((a) => `<tr><td>${fmtDT(a.at)}</td><td><b>${esc(adminName(a.actor_email, a.detail))}</b></td><td>${a.cafe ? esc(a.cafe) : '<span class="muted">—</span>'}</td><td>${esc(ACT_TXT[a.action] || a.action)}${a.detail && a.detail.email ? ': ' + esc(a.detail.email) : ''}</td></tr>`).join('') : '<tr><td colspan="4" class="muted">Todavía no hay actividad.</td></tr>'}</table></div>` + mfaCard() + adminPwCard();
 };
 
 const stk = (c) => (Number.isFinite(+c.stock) ? +c.stock : 0);
@@ -4262,7 +4470,7 @@ window.addEventListener('resize',()=>{if(tourOn)tourDraw()});
 /* arranca sola la primera vez que el comercio ve su panel */
 function tourAuto(){
  if(tourOn||!api.live||tourSeen())return;
- if(['auth','admin','onb','verify','expired','forgot','reset','invite'].includes(view))return;
+ if(['auth','admin','onb','verify','expired','forgot','reset','invite','mfa'].includes(view))return;
  if(!document.querySelector('.nav a[data-m="inicio"]'))return;
  setTimeout(()=>{if(!tourOn&&!tourSeen()&&document.querySelector('.nav a[data-m="inicio"]'))tourStart(0)},700);
 }
