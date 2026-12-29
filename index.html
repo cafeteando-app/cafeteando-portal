@@ -1805,6 +1805,10 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 .cod-fg .field{margin:0}
 .cod-fg input,.cod-fg select{width:100%}
 .cod-full{grid-column:1/-1}
+.cod-uno{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.cod-fg .cod-uno input{width:18px;height:18px;margin:1px 0 0;flex:none;accent-color:var(--terracota,#A96649)}
+.cod-st em{font-style:normal}.cod-mon{font-size:14px;white-space:nowrap}
+.cod-uno small{display:block;font-weight:400;color:var(--muted);font-size:12.5px;margin-top:2px}
 .cod-opt{font-weight:400;color:var(--muted);font-size:.9em;margin-left:4px}
 .cod-fb{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px}
 .cod-fb .hint{margin-left:4px}
@@ -3852,6 +3856,8 @@ const rpcErr = (e) => {
     STAFF_SELF: 'Ese es tu propio email. Para el encargado usá otro.', STAFF_LIMIT: 'Llegaste al máximo de 5 encargados para esta sucursal.',
     STAFF_EXISTS: 'Esa persona ya tiene acceso (o una invitación) en esta sucursal.',
     STAFF_EMAIL_IN_USE: 'Ese email ya tiene una cuenta en Cafeteando (como usuario de la app o como local). Para el encargado usá otro email, por ejemplo uno del local.' };
+  /* Códigos (98-codigos.js) */
+  Object.assign(T, { INVALID_CODE_FORMAT: 'El código va con letras y números, sin espacios.', CODE_DELETED: 'Ese código se dio de baja. Elegí otro nombre.', END_OFFER_CODE: 'El código que se ofrece al terminar tiene que existir, ser de descuento o de pago único y estar "Para todos".' });
   const rc = m.match(/ROLE_CONFLICT: ([^\n]+)/); if (rc) return rc[1].replace(/^(.)/, (c) => c.toUpperCase()) + '.';
   for (const k in T) if (m.includes(k)) return T[k];
   return 'Algo falló de nuestro lado. Probá de nuevo en un minuto y, si sigue, escribinos por WhatsApp desde Ayuda.';
@@ -4920,10 +4926,11 @@ function repRed() {
       <li><span>Cupos de café por día</span><b>${repNum(S.daily_slots)}</b></li>
       <li><span>Usuarios registrados en la app</span><b>${repNum(S.registered_users)}</b></li>
       <li><span>Socios con membresía activa</span><b>${repNum(S.active_members)}</b></li>
+      ${S.passes ? `<li><span>Con plan de pago único</span><b>${repNum(S.passes)}</b></li>` : ''}
       ${S.cancelled_access != null ? `<li><span>Cancelaron (todavía con días vigentes)</span><b>${repNum(S.cancelled_access)}</b></li>` : ''}
       <li><span>Socios vitalicios</span><b>${repNum(S.lifetime_members)}</b></li>
       ${S.code_trial != null ? `<li><span>En prueba con código (sin membresía)</span><b>${repNum(S.code_trial)}</b></li>` : ''}
-      ${S.access_total != null ? `<li class="rep-snap-tot"><span><b>Con acceso a la app hoy</b><span class="hint" style="display:block">Socios activos + cancelaron con días + vitalicios + prueba con código</span></span><b>${repNum(S.access_total)}</b></li>` : ''}
+      ${S.access_total != null ? `<li class="rep-snap-tot"><span><b>Con acceso a la app hoy</b><span class="hint" style="display:block">Socios activos${S.passes ? ' + planes de pago único' : ''} + cancelaron con días + vitalicios + prueba con código</span></span><b>${repNum(S.access_total)}</b></li>` : ''}
     </ul></div>
   </div>
   <p class="hint rep-note"><b>Cómo se calcula:</b> los días se cuentan en hora de Argentina. La ocupación compara los canjes en locales visibles con los cupos que ofrecieron los días que abren según su horario (no descuenta cierres especiales). Los ingresos suman los pagos aprobados del período. Debajo de cada número, en verde o rojo, la variación contra el período anterior del mismo largo (en "Desde el inicio" no hay comparación). "Canjes" incluye los de socios y los cafés de bienvenida (el café de regalo de quien todavía no es socio); "Socios que canjearon" y "Canjes por socio" cuentan solo canjes de socios. Actualizado ${fmtDT(c.at)}.</p>`;
@@ -4949,7 +4956,7 @@ function repState() {
 const repFD = (s) => { if (!s) return '—'; const t = String(s).slice(0, 10).split('-'); return t[2] + '/' + t[1] + '/' + t[0]; };
 const repAgo = (n) => (n == null ? '' : n === 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días`);
 const repDaysSince = (s) => { if (!s) return null; const d = new Date(String(s).slice(0, 10) + 'T12:00:00'); const t = new Date(); t.setHours(12, 0, 0, 0); return Math.max(0, Math.round((t - d) / 864e5)); };
-const REP_KIND = { activo: ['Renueva', 'b-aprobado'], cancelado: ['Canceló', 'b-pendiente'], vitalicio: ['Vitalicio', 'b-borrador'] };
+const REP_KIND = { activo: ['Renueva', 'b-aprobado'], plan: ['Plan de pago único', 'b-aprobado'], cancelado: ['Canceló', 'b-pendiente'], vitalicio: ['Vitalicio', 'b-borrador'] };
 const repKind = (k) => { const x = REP_KIND[k] || [k || '—', 'b-pendiente']; return `<span class="badge ${x[1]}">${esc(x[0])}</span>`; };
 const repWho = (x) => `<b>${esc(x.name || 'Sin nombre')}</b>${x.email ? `<div class="hint">${esc(x.email)}</div>` : ''}`;
 const repPct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
@@ -4970,7 +4977,7 @@ function repSocios() {
   const R = st.R, K = R.k || {};
   const perActive = K.with_access ? K.redemptions / K.with_access : 0;
   const top = R.top || [], risk = R.risk || [];
-  const accessSub = [K.renewing ? `${repNum(K.renewing)} renueva${K.renewing === 1 ? '' : 'n'}` : '', K.cancelled_access ? `${repNum(K.cancelled_access)} cancel${K.cancelled_access === 1 ? 'ó' : 'aron'} (usa${K.cancelled_access === 1 ? '' : 'n'} hasta fin de ciclo)` : '', K.lifetime ? `${repNum(K.lifetime)} vitalicio${K.lifetime === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
+  const accessSub = [K.renewing ? `${repNum(K.renewing)} renueva${K.renewing === 1 ? '' : 'n'}` : '', K.passes ? `${repNum(K.passes)} con plan de pago único` : '', K.cancelled_access ? `${repNum(K.cancelled_access)} cancel${K.cancelled_access === 1 ? 'ó' : 'aron'} (usa${K.cancelled_access === 1 ? '' : 'n'} hasta fin de ciclo)` : '', K.lifetime ? `${repNum(K.lifetime)} vitalicio${K.lifetime === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
   return st.controls + `<p class="hint rep-per">Del <b>${repDate(R.from)}</b> al <b>${repDate(R.to)}</b>.${R.exclude_test ? ' No incluye canjes en locales de prueba.' : ''}</p>
   <div class="grid g3 rep-grid">
     ${repCard('Socios con acceso', repNum(K.with_access), accessSub || 'Nadie con membresía vigente')}
@@ -4987,7 +4994,7 @@ function repSocios() {
   <div class="card"><h2>Los que más la usan</h2>${top.length ? repTable(['Socio', 'Tipo', 'Canjes', 'Locales distintos'], top.map((x) => `<tr><td>${repWho(x)}</td><td>${repKind(x.kind)}</td><td><b>${repNum(x.reds)}</b></td><td>${repNum(x.cafes)}</td></tr>`)) : repOk('Todavía no hay canjes en este período', 'Cuando los socios empiecen a canjear, acá vas a ver quiénes más la usan.')}</div>
   <div class="card"><h2>En riesgo de baja <span class="rep-count">${risk.length}</span></h2><p class="hint">Socios con membresía paga que llevan al menos 10 días de su ciclo actual y canjearon 1 café o ninguno, o que no canjean hace 14 días o más. Ordenados por fecha de renovación: los primeros son los más urgentes para contactar.</p>
     ${risk.length ? repTable(['Socio', 'Estado', 'Renueva / vence', 'Canjes en el ciclo', 'Último canje'], risk.map((x) => { const soon = x.ren && new Date(x.ren) - Date.now() < 7 * 864e5; return `<tr><td>${repWho(x)}</td><td>${repKind(x.kind)}</td><td>${repFD(x.ren)}${soon ? '<div class="hint rep-warn">En menos de 7 días</div>' : ''}</td><td><b>${repNum(x.c_reds)}</b>${x.cycle_day != null ? `<div class="hint">Día ${repNum(x.cycle_day)} del ciclo</div>` : ''}</td><td>${x.last_d ? `${repFD(x.last_d)}<div class="hint">${repAgo(x.since)}</div>` : '<span class="muted">Nunca canjeó</span>'}</td></tr>`; })) : repOk('Ningún socio en riesgo', 'Los socios pagos vienen usando la membresía (los que están en sus primeros 10 días de ciclo no se cuentan todavía).')}</div>
-  <p class="hint rep-note"><b>Cómo se calcula:</b> "socios con acceso" incluye a quienes renuevan, a quienes cancelaron pero siguen usando hasta que termine su ciclo y a los vitalicios. El ciclo actual se toma como el mes previo a la fecha de renovación. Solo se cuentan canjes de socios: los cafés de bienvenida están en su propia sección. Actualizado ${fmtDT(st.at)}.</p>`;
+  <p class="hint rep-note"><b>Cómo se calcula:</b> "socios con acceso" incluye a quienes renuevan, a quienes tienen un plan de pago único, a quienes cancelaron pero siguen usando hasta que termine su ciclo y a los vitalicios. El ciclo actual se toma como el mes previo a la fecha de renovación. Solo se cuentan canjes de socios: los cafés de bienvenida están en su propia sección. Actualizado ${fmtDT(st.at)}.</p>`;
 }
 
 function repAlertas() {
@@ -5315,7 +5322,7 @@ function repMembresias() {
   const controls = `<div class="rep-ctl"><button class="btn sm" data-mprun ${running ? 'disabled' : ''}>${running ? 'Revisando con Mercado Pago…' : 'Revisar ahora con Mercado Pago'}</button><button class="btn sm sec" data-repreload>Actualizar</button></div>`;
   if (REP.error[k] && !c) return controls + `<div class="card"><p class="muted">${esc(REP.error[k])}</p></div>`;
   if (!c) return controls + '<div class="card"><p class="muted">Cargando el reporte…</p></div>';
-  const R = c.data, K = R.k || {}, A = R.active || [], C = R.cancelled || [], PD = R.past_due || [], LF = R.lifetime || [];
+  const R = c.data, K = R.k || {}, A = R.active || [], C = R.cancelled || [], PD = R.past_due || [], PS = R.passes || [], LF = R.lifetime || [];
   const LR = R.last_run, issues = (LR && LR.issues) || [], fixes = R.recent_fixes || [], fails = R.cancel_failures || [];
   const match = K.mp_authorized === K.active;
   const runTxt = !LR ? '<b>Todavía no corrió ningún control.</b>'
@@ -5324,6 +5331,7 @@ function repMembresias() {
     : `<b>Último control: ${fmtDT(LR.at)} · todo coincide con Mercado Pago.</b>`;
   return controls + `<div class="grid g3 rep-grid">
     ${repCard('Activos', repNum(K.active), 'Membresía paga que se renueva sola')}
+    ${K.passes ? repCard('Planes de pago único', repNum(K.passes), 'Pagaron varios meses de una vez, no se renueva solo') : ''}
     ${repCard('Cancelaron con días vigentes', repNum(K.cancelled_access), 'Siguen usando la app hasta el fin del período que pagaron')}
     ${repCard('Autorizadas en Mercado Pago', repNum(K.mp_authorized), match ? 'Coincide con los activos de la app' : `<span class="rep-warn">No coincide con los ${repNum(K.active)} activos de la app</span>`)}
     ${repCard('Cobro rechazado', repNum(K.past_due), 'Sin acceso hasta que Mercado Pago logre cobrar')}
@@ -5338,6 +5346,7 @@ function repMembresias() {
   </div>
   <div class="card"><h2>Activos <span class="rep-count">${A.length}</span></h2><p class="hint">Ordenados por fecha de renovación: los primeros son los próximos en cobrarse.</p>
     ${A.length ? repTable(['Socio', 'Renueva el', 'Faltan', 'En Mercado Pago', 'Se suscribió'], A.map((x) => `<tr><td>${repWho(x)}</td><td>${repFD(x.ren)}</td><td>${x.ren ? repDaysLeft(x.days_left) : '—'}</td><td>${repMp(x.mp_status)}</td><td>${x.mp_since ? repFD(x.mp_since) : '—'}</td></tr>`)) : repOk('Nadie con membresía activa', 'Cuando alguien se suscriba va a aparecer acá.')}</div>
+  ${PS.length ? `<div class="card"><h2>Planes de pago único <span class="rep-count">${PS.length}</span></h2><p class="hint">Pagaron una sola vez por varios meses. Al terminar no se les cobra nada: una semana antes les llega el mail para seguir.</p>${repTable(['Socio', 'Código', 'Acceso hasta', 'Le quedan'], PS.map((x) => `<tr><td>${repWho(x)}</td><td>${esc(x.code || '—')}</td><td>${repFD(x.ren)}</td><td>${repDaysLeft(x.days_left)}</td></tr>`))}</div>` : ''}
   <div class="card"><h2>Cancelaron, con días vigentes <span class="rep-count">${C.length}</span></h2><p class="hint">Ya no se les va a cobrar. Pueden seguir canjeando hasta la fecha indicada; ese día la membresía se cierra sola y les llega el mail de membresía finalizada.</p>
     ${C.length ? repTable(['Socio', 'Acceso hasta', 'Le quedan', 'En Mercado Pago'], C.map((x) => `<tr><td>${repWho(x)}</td><td>${repFD(x.ren)}</td><td>${repDaysLeft(x.days_left)}${x.days_left <= 3 ? '<div class="hint rep-warn">Vence en pocos días</div>' : ''}</td><td>${repMp(x.mp_status)}</td></tr>`)) : repOk('Nadie canceló con días pendientes', 'Cuando alguien cancele, va a aparecer acá con los días que le quedan.')}</div>
   ${PD.length ? `<div class="card"><h2>Cobro rechazado <span class="rep-count on">${PD.length}</span></h2><p class="hint">Mercado Pago no pudo cobrarles y sigue reintentando. No tienen acceso hasta que el cobro salga bien.</p>${repTable(['Socio', 'Renovación', 'En Mercado Pago'], PD.map((x) => `<tr><td>${repWho(x)}</td><td>${repFD(x.ren)}</td><td>${repMp(x.mp_status)}</td></tr>`))}</div>` : ''}
@@ -6535,7 +6544,11 @@ document.addEventListener('change', (e) => {
    admin_set_trial_code_active (ver supabase_sql/20261207_codigos_prueba.sql). */
 const COD_CANAL = { alianza: 'Alianza', influencer: 'Influencer', cafeteria: 'Cafetería', mail: 'Mail', otro: 'Otro' };
 const COD_ESTADO = { active: ['Activo', 'b-aprobado'], paused: ['Pausado', 'b-pendiente'], expired: ['Vencido', 'b-borrador'], full: ['Sin cupo', 'b-borrador'] };
-const COD_USR_EST = { en_prueba: 'En prueba', suscripto: 'Se suscribió', cancelo: 'Se suscribió y canceló', pago_pendiente: 'Pago pendiente', termino: 'Terminó sin suscribirse', borrado: 'Cuenta borrada' };
+const COD_USR_EST = { en_prueba: 'En prueba', suscripto: 'Se suscribió', cancelo: 'Se suscribió y canceló', pago_pendiente: 'Pago pendiente', termino: 'Terminó sin suscribirse', borrado: 'Cuenta borrada', plan_vigente: 'Plan vigente', plan_por_empezar: 'Pagó, empieza después', plan_terminado: 'Plan terminado', devuelto: 'Pago devuelto', plan_unico: 'Compró un plan', revisar: 'Revisar', resuelto: 'Resuelto a mano' };
+const COD_REV = { SECOND_PAYMENT: 'Pagó dos veces', ALREADY_USED: 'Ya había usado este código', ALREADY_MEMBER: 'Ya era socio', AMOUNT_MISMATCH: 'El monto no coincide', NO_USER: 'Borró la cuenta y después pagó', REAPPROVED: 'Contracargo a favor, con el plan ya cortado', SUB_NOT_CANCELLED: 'No pudimos confirmar que su suscripción mensual quedó cancelada', CHARGED_BOTH: 'Se le cobró un mes de la suscripción después de pagar el plan' };
+/* Pago único (kind 'once', 29/12): un solo cobro por Mercado Pago que da N meses, sin suscripción.
+   Funciones: admin_save_pass_code, admin_pass_code_users (supabase_sql/20261229_pago_unico.sql). */
+const COD_FIN = { base: 'Suscribirse a precio normal', code: 'Un código de descuento', again: 'Volver a comprar este plan' };
 let COD = { data: null, at: 0, loading: false, error: '', open: '', users: {}, edit: null };
 
 function codLoad(force) {
@@ -6558,27 +6571,46 @@ function codPct(a, b) { return b ? Math.round((a / b) * 100) + '%' : '—'; }
 function codForm() {
   const e = COD.edit || {};
   const nuevo = !e.code;
-  const kind = e.kind || COD.kind || 'trial', pr = kind === 'price';
+  const kind = e.kind || COD.kind || 'trial', pr = kind === 'price', on = kind === 'once', tr = !pr && !on, uno = e.kind === 'once' ? e.once_per_user !== false : true, fin = e.end_offer || 'base';
   const hid = (on) => (on ? '' : ' style="display:none"');
   const opt = (v, l) => `<option value="${v}" ${(e.channel || 'alianza') === v ? 'selected' : ''}>${l}</option>`;
   return `<div class="card cod-form" id="codform"><h2>${nuevo ? 'Crear código' : 'Editar ' + esc(e.code)}</h2>
-  <p class="muted">${nuevo ? 'Solo letras y números, sin espacios (4 a 20). Ej: PASITO30, JUANICAFE.' : 'Cambiar los días no afecta a quienes ya activaron este código.'}</p>
+  <p class="muted">${nuevo ? 'Solo letras y números, sin espacios (4 a 20). Ej: PASITO30, JUANICAFE.' : on ? 'Cambiar el precio o los meses no afecta a quienes ya lo compraron.' : 'Cambiar los días no afecta a quienes ya activaron este código.'}</p>
   <div class="cod-fg">
     <div class="field"><label for="cd_code">Código</label><input id="cd_code" maxlength="20" placeholder="PASITO30" value="${esc(e.code || '')}" ${nuevo ? '' : 'disabled'} style="text-transform:uppercase;letter-spacing:1px;font-weight:700"></div>
-    <div class="field"><label for="cd_kind">Tipo</label><select id="cd_kind" ${nuevo ? '' : 'disabled'}><option value="trial" ${pr ? '' : 'selected'}>Prueba en la app</option><option value="price" ${pr ? 'selected' : ''}>Descuento en la membresía</option></select></div>
+    <div class="field"><label for="cd_kind">Tipo</label><select id="cd_kind" ${nuevo ? '' : 'disabled'}><option value="trial" ${tr ? 'selected' : ''}>Prueba en la app</option><option value="price" ${pr ? 'selected' : ''}>Descuento en la membresía</option><option value="once" ${on ? 'selected' : ''}>Pago único (varios meses)</option></select></div>
     <div class="field"><label for="cd_ch">Canal</label><select id="cd_ch">${opt('alianza', 'Alianza')}${opt('influencer', 'Influencer')}${opt('cafeteria', 'Cafetería')}${opt('mail', 'Mail')}${opt('otro', 'Otro')}</select></div>
     <div class="field"><label for="cd_lb">Nombre (para vos)</label><input id="cd_lb" maxlength="60" placeholder="Ej: PASITO, Juani" value="${esc(e.label || '')}"></div>
-    <div class="field"><label for="cd_aud">Para quién</label><select id="cd_aud"><option value="new" ${(e.audience || 'new') === 'new' ? 'selected' : ''}>Solo nuevos usuarios</option><option value="all" ${e.audience === 'all' ? 'selected' : ''}>Para todos (también ex socios)</option></select></div>
+    <div class="field"><label for="cd_aud">Para quién</label><select id="cd_aud"><option value="new" ${(e.audience || (on ? 'all' : 'new')) === 'new' ? 'selected' : ''}>Solo nuevos usuarios</option><option value="all" ${(e.audience || (on ? 'all' : 'new')) === 'all' ? 'selected' : ''}>Para todos (también ex socios)</option></select></div>
     <div class="field cod-pr"${hid(pr)}><label for="cd_pp">Precio por mes ($)</label><input id="cd_pp" type="number" min="1" step="1" placeholder="Ej: 6000" value="${e.promo_price ? esc(String(Math.round(e.promo_price))) : ''}"></div>
     <div class="field cod-pr"${hid(pr)}><label for="cd_pm">Meses con descuento <span class="cod-opt">opcional</span></label><input id="cd_pm" type="number" min="1" max="36" placeholder="Mientras dure" value="${e.promo_months ? esc(String(e.promo_months)) : ''}"></div>
     <div class="field cod-pr"${hid(pr)}><label for="cd_mpd">Días gratis de Mercado Pago <span class="cod-opt">opcional</span></label><input id="cd_mpd" type="number" min="0" max="90" placeholder="Los de siempre" value="${e.mp_trial_days != null ? esc(String(e.mp_trial_days)) : ''}"></div>
     <div class="field cod-pr"${hid(pr)}><label for="cd_pe">Fin de la alianza <span class="cod-opt">opcional</span></label><input id="cd_pe" type="date" value="${e.promo_ends_at ? codIso(codUltimoDia(e.promo_ends_at)) : ''}"></div>
-    <div class="field cod-tr"${hid(!pr)}><label for="cd_days">Días gratis</label><input id="cd_days" type="number" min="1" max="90" value="${esc(String(e.days || 30))}"></div>
+    <div class="field cod-on"${hid(on)}><label for="cd_op">Precio total ($)</label><input id="cd_op" type="number" min="1" step="1" placeholder="Ej: 12000" value="${on && e.promo_price ? esc(String(Math.round(e.promo_price))) : ''}"></div>
+    <div class="field cod-on"${hid(on)}><label for="cd_om">Meses que incluye</label><input id="cd_om" type="number" min="1" max="36" placeholder="Ej: 3, 6 o 12" value="${on && e.promo_months ? esc(String(e.promo_months)) : ''}"></div>
+    <div class="field cod-on"${hid(on)}><label for="cd_fin">Qué ofrecer al terminar</label><select id="cd_fin">${Object.keys(COD_FIN).map((k) => `<option value="${k}" ${fin === k ? 'selected' : ''} ${k === 'again' && uno ? 'disabled' : ''}>${COD_FIN[k]}</option>`).join('')}</select></div>
+    <div class="field cod-on cod-finc"${hid(on && fin === 'code')}><label for="cd_finc">Código que se ofrece</label><input id="cd_finc" maxlength="20" placeholder="Ej: VOLVE25" value="${esc(e.end_offer_code || '')}" style="text-transform:uppercase"></div>
+    <label class="cod-uno cod-on cod-full"${hid(on)}><input type="checkbox" id="cd_uno" ${uno ? 'checked' : ''}><span><b>Una sola vez por persona</b><small>Sin tildar, se puede volver a comprar cuando termina.</small></span></label>
+    <label class="cod-uno cod-on cod-full"${hid(on)}><input type="checkbox" id="cd_soc" ${e.for_members ? 'checked' : ''}><span><b>También para socios activos</b><small>Quien ya paga todos los meses puede pasarse al plan sin darse de baja: al pagarlo, su suscripción mensual se cancela sola y los meses arrancan cuando termina el que ya pagó.</small></span></label>
+    <div class="field cod-tr"${hid(tr)}><label for="cd_days">Días gratis</label><input id="cd_days" type="number" min="1" max="90" value="${esc(String(e.days || 30))}"></div>
     <div class="field"><label for="cd_max">Tope de usos <span class="cod-opt">opcional</span></label><input id="cd_max" type="number" min="1" placeholder="Sin tope" value="${e.max_uses ? esc(String(e.max_uses)) : ''}"></div>
     <div class="field"><label for="cd_exp">Vale hasta <span class="cod-opt">opcional</span></label><input id="cd_exp" type="date" value="${e.expires_at ? codIso(codUltimoDia(e.expires_at)) : ''}"></div>
     <div class="field cod-full"><label for="cd_notes">Notas <span class="cod-opt">opcional</span></label><input id="cd_notes" maxlength="200" placeholder="Ej: acuerdo con PASITO, posteo del 15/12" value="${esc(e.notes || '')}"></div>
   </div>
-  <div class="cod-fb"><button class="btn" data-codsave>${nuevo ? 'Crear código' : 'Guardar cambios'}</button><button class="btn sec" data-codcancel>Cancelar</button><span class="hint">${pr ? 'Descuento: la persona carga el código y se suscribe con Mercado Pago a ese precio. Sin meses, el descuento dura mientras siga suscripta (o hasta el fin de la alianza). Los días gratis de MP vacíos = los de siempre; 0 = cobra desde el primer día. ' : ''}Sin tope ni fecha, el código no vence y no tiene límite. "Para todos" lo puede usar también quien ya fue socio o tuvo prueba (una vez por persona y celular), siempre que hoy no tenga membresía.</span></div></div>`;
+  <div class="cod-fb"><button class="btn" data-codsave>${nuevo ? 'Crear código' : 'Guardar cambios'}</button><button class="btn sec" data-codcancel>Cancelar</button><span class="hint"><span class="cod-on"${hid(on)}>Pago único: la persona paga una sola vez por Mercado Pago y tiene acceso por esos meses. No es una suscripción y no se renueva sola. Si está en una prueba gratis, los meses empiezan cuando termina. Siete días antes del final le llega un mail con lo que elijas ofrecer. </span>${pr ? 'Descuento: la persona carga el código y se suscribe con Mercado Pago a ese precio. Sin meses, el descuento dura mientras siga suscripta (o hasta el fin de la alianza). Los días gratis de MP vacíos = los de siempre; 0 = cobra desde el primer día. ' : ''}Sin tope ni fecha, el código no vence y no tiene límite. "Para todos" lo puede usar también quien ya fue socio o tuvo prueba<span class="cod-no"${hid(!on)}> (una vez por persona y celular)</span>, siempre que hoy no tenga membresía<span class="cod-on"${hid(on)}> (salvo que tildes "También para socios activos")</span>.</span></div></div>`;
+}
+
+/* "Volver a comprar" solo si el plan se puede repetir y es "Para todos"; "socios activos", solo si es "Para todos"; el campo del código, solo si se ofrece un código. */
+function codFinSync() {
+  const u = document.getElementById('cd_uno'), f = document.getElementById('cd_fin'), k = document.getElementById('cd_kind'), c = document.querySelector('.cod-finc');
+  if (!u || !f || !k || !c) return;
+  const no = u.checked || document.getElementById('cd_aud').value !== 'all';
+  f.querySelector('option[value=again]').disabled = no;
+  if (no && f.value === 'again') f.value = 'base';
+  c.style.display = k.value === 'once' && f.value === 'code' ? '' : 'none';
+  const s = document.getElementById('cd_soc');
+  s.disabled = document.getElementById('cd_aud').value !== 'all';
+  if (s.disabled) s.checked = false;
 }
 
 function codUsers(code) {
@@ -6586,14 +6618,14 @@ function codUsers(code) {
   if (!u) return '<div class="cod-users"><p class="muted">Cargando…</p></div>';
   if (!u.length) return '<div class="cod-users"><p class="muted">Todavía nadie usó este código.</p></div>';
   const f = (s) => s ? s.split('-').reverse().join('/') : '—';
-  return `<div class="cod-users"><div style="overflow-x:auto"><table><tr><th>Persona</th><th>Activó</th><th>Prueba hasta</th><th>Cafés</th><th>Estado</th></tr>${u.map((x) => `<tr><td><b>${esc(x.name)}</b>${x.email ? `<div class="hint">${esc(x.email)}</div>` : ''}</td><td>${f(x.at)}</td><td>${f(x.ends)}</td><td>${esc(String(x.coffees || 0))}</td><td>${esc(COD_USR_EST[x.estado] || x.estado || '—')}</td></tr>`).join('')}</table></div></div>`;
+  return `<div class="cod-users"><div style="overflow-x:auto"><table><tr><th>Persona</th><th>Activó</th><th>${u.some((x) => x.starts || x.payment) ? 'Plan' : 'Prueba hasta'}</th><th>Cafés</th><th>Estado</th></tr>${u.map((x) => `<tr><td><b>${esc(x.name)}</b>${x.email ? `<div class="hint">${esc(x.email)}</div>` : ''}</td><td>${f(x.at)}</td><td>${x.starts ? f(x.starts) + ' al ' : ''}${f(x.ends)}</td><td>${esc(String(x.coffees || 0))}</td><td>${esc(COD_USR_EST[x.estado] || x.estado || '—')}${x.review ? `<div class="hint rep-warn">${esc(COD_REV[x.review] || x.review)}. ${x.review === 'SUB_NOT_CANCELLED' ? 'Fijate en Mercado Pago y, si sigue activa, cancelala' : x.review === 'CHARGED_BOTH' ? 'Devolvele ese cobro mensual (no el del plan) desde Mercado Pago y, si la suscripción sigue activa, cancelala' : 'Pago ' + esc(x.payment || '') + ': devolvelo desde Mercado Pago'}.</div><button class="btn sm sec" style="margin-top:6px" data-codres="${esc(x.payment || '')}">Ya lo resolví</button>` : ''}</td></tr>`).join('')}</table></div></div>`;
 }
 
 function liveCodigos() {
   codLoad(false);
   const D = COD.data;
   const head = `<div class="top"><div><h1>Códigos de prueba</h1><p class="muted">Pruebas gratis en la app y descuentos en la membresía, para medir cada canal.</p></div><button class="btn" data-codnew>+ Crear código</button></div>
-  <details class="card fold cod-how"><summary><h2>Cómo funcionan</h2></summary><ul class="cod-rules"><li>La persona lo carga en la app: Perfil → "Cargá tu código promocional acá".</li><li><b>Solo nuevos:</b> una prueba por persona y por celular, solo para quien nunca tuvo la membresía ni otro código. <b>Para todos:</b> también ex socios y quien ya tuvo prueba (sirve para recuperar), una vez por persona y celular por código, si hoy no tiene membresía.</li><li><b>Descuento en la membresía:</b> la persona se suscribe con Mercado Pago al precio del código, por los meses indicados (o mientras dure la alianza); después pasa sola al precio normal.</li><li>En las pruebas, Mercado Pago no cambia: si después se suscribe, recibe igual sus días gratis de MP.</li><li>"Suscriptos" cuenta a quienes autorizaron la suscripción en MP después de activar el código.</li><li>Pausar o dar de baja un código no corta las pruebas que ya están en curso.</li></ul></details>`;
+  <details class="card fold cod-how"><summary><h2>Cómo funcionan</h2></summary><ul class="cod-rules"><li>La persona lo carga en la app: Perfil → "Cargá tu código promocional acá".</li><li><b>Solo nuevos:</b> una prueba por persona y por celular, solo para quien nunca tuvo la membresía ni otro código. <b>Para todos:</b> también ex socios y quien ya tuvo prueba (sirve para recuperar), una vez por persona y celular por código, si hoy no tiene membresía.</li><li><b>Descuento en la membresía:</b> la persona se suscribe con Mercado Pago al precio del código, por los meses indicados (o mientras dure la alianza); después pasa sola al precio normal.</li><li>En las pruebas, Mercado Pago no cambia: si después se suscribe, recibe igual sus días gratis de MP.</li><li>"Suscriptos" cuenta a quienes autorizaron la suscripción en MP después de activar el código.</li><li>Pausar o dar de baja un código no corta las pruebas ni los planes que ya están en curso.</li><li><b>Pago único:</b> un solo cobro por varios meses (3x1, semestral, anual). Los socios con suscripción activa solo lo pueden usar si el código tiene la tilde "También para socios activos".</li></ul></details>`;
   if (!D) return head + `<div class="card"><p class="muted">${COD.error ? esc(COD.error) : 'Cargando…'}</p></div>`;
   const T = D.totals || {}, ALL = D.codes || [], L = ALL.filter((c) => !c.deleted_at), H = ALL.filter((c) => c.deleted_at);
   const off = D.enabled === false ? '<div class="card" style="border-left:4px solid var(--warn)"><b>Los códigos están apagados.</b><p class="muted" style="margin-top:4px">La app no muestra "¿Tenés un código?". Se prende con app_config.trial_codes_enabled = true.</p></div>' : '';
@@ -6604,12 +6636,12 @@ function liveCodigos() {
     const st = COD_ESTADO[c.state] || [c.state, 'b-pendiente'];
     const ult = codUltimoDia(c.expires_at);
     const abierto = COD.open === c.code;
-    const pr = c.kind === 'price', money = (n) => '$' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 0 });
-    const dsc = pr ? 'Descuento: ' + money(c.promo_price) + ' × ' + (c.promo_months ? c.promo_months + (c.promo_months === 1 ? ' mes' : ' meses') : 'mientras dure') + (c.mp_trial_days != null ? ' · ' + c.mp_trial_days + ' días gratis de MP' : '') + (c.promo_ends_at ? ' · alianza hasta ' + codFecha(codUltimoDia(c.promo_ends_at)) : '') : null;
-    const meta = [COD_CANAL[c.channel] || c.channel, c.audience === 'all' ? 'Para todos' : 'Solo nuevos', pr ? dsc : c.days + ' días gratis', ult ? 'vale hasta ' + codFecha(ult) : 'sin vencimiento'].map(esc).join(' · ');
+    const pr = c.kind === 'price', on = c.kind === 'once', money = (n) => '$' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 0 });
+    const dsc = pr ? 'Descuento: ' + money(c.promo_price) + ' × ' + (c.promo_months ? c.promo_months + (c.promo_months === 1 ? ' mes' : ' meses') : 'mientras dure') + (c.mp_trial_days != null ? ' · ' + c.mp_trial_days + ' días gratis de MP' : '') + (c.promo_ends_at ? ' · alianza hasta ' + codFecha(codUltimoDia(c.promo_ends_at)) : '') : on ? 'Pago único: ' + money(c.promo_price) + ' por ' + c.promo_months + (c.promo_months === 1 ? ' mes' : ' meses') + ' · ' + (c.once_per_user ? 'una vez por persona' : 'se puede repetir') + (c.for_members ? ' · también socios activos' : '') + ' · al terminar: ' + (c.end_offer === 'code' ? 'código ' + c.end_offer_code : (COD_FIN[c.end_offer] || '').toLowerCase()) : null;
+    const meta = [COD_CANAL[c.channel] || c.channel, c.audience === 'all' ? 'Para todos' : 'Solo nuevos', pr || on ? dsc : c.days + ' días gratis', ult ? 'vale hasta ' + codFecha(ult) : 'sin vencimiento'].map(esc).join(' · ');
     return `<div class="cod-it${c.active ? '' : ' off'}">
       <div class="cod-id"><div class="cod-nm"><b>${esc(c.code)}</b><span class="badge ${st[1]}">${st[0]}</span>${c.is_test ? '<span class="badge b-borrador" title="No cuenta en los totales de arriba">Prueba interna</span>' : ''}</div>${c.label ? `<div class="cod-lb">${esc(c.label)}</div>` : ''}<div class="hint">${meta}</div>${c.notes ? `<div class="hint cod-nt">${esc(c.notes)}</div>` : ''}<button class="cod-tst" data-codtest="${esc(c.code)}" data-on="${c.is_test ? '0' : '1'}">${c.is_test ? 'Volver a contarlo en los totales' : 'Marcar como prueba interna'}</button></div>
-      <div class="cod-st">${pr ? stat(esc(String(c.uses || 0)) + (c.max_uses ? '<small> / ' + esc(String(c.max_uses)) + '</small>' : ''), 'Usos') + stat(esc(String(c.promo_subs || 0)), 'Suscripciones') + stat(esc(String(c.promo_active || 0)), 'Con promo activa') : stat(esc(String(c.uses)) + (c.max_uses ? '<small> / ' + esc(String(c.max_uses)) + '</small>' : ''), 'Usos') + stat(esc(String(c.active_now)), 'En prueba' + (c.deleted_users ? ' · ' + esc(String(c.deleted_users)) + ' borr' + (c.deleted_users === 1 ? 'ó' : 'aron') + ' la cuenta' : '')) + stat(esc(String(c.coffees)), c.uses ? esc(String(c.used_coffee)) + ' de ' + esc(String(c.uses)) + ' canjearon' : 'Cafés') + stat(esc(String(c.converted)) + (c.uses ? '<small> · ' + codPct(c.converted, c.uses) + '</small>' : ''), 'Suscriptos')}</div>
+      <div class="cod-st">${on ? stat(esc(String(c.pass_sold || 0)) + (c.max_uses ? '<small> / ' + esc(String(c.max_uses)) + '</small>' : ''), 'Vendidos') + stat(esc(String(c.pass_active || 0)), 'Vigentes') + stat('<em class="cod-mon">' + money(c.pass_income) + '</em>', 'Cobrado') + (c.pass_review ? stat('<em class="rep-warn">' + esc(String(c.pass_review)) + '</em>', 'Para revisar') : '') : pr ? stat(esc(String(c.uses || 0)) + (c.max_uses ? '<small> / ' + esc(String(c.max_uses)) + '</small>' : ''), 'Usos') + stat(esc(String(c.promo_subs || 0)), 'Suscripciones') + stat(esc(String(c.promo_active || 0)), 'Con promo activa') : stat(esc(String(c.uses)) + (c.max_uses ? '<small> / ' + esc(String(c.max_uses)) + '</small>' : ''), 'Usos') + stat(esc(String(c.active_now)), 'En prueba' + (c.deleted_users ? ' · ' + esc(String(c.deleted_users)) + ' borr' + (c.deleted_users === 1 ? 'ó' : 'aron') + ' la cuenta' : '')) + stat(esc(String(c.coffees)), c.uses ? esc(String(c.used_coffee)) + ' de ' + esc(String(c.uses)) + ' canjearon' : 'Cafés') + stat(esc(String(c.converted)) + (c.uses ? '<small> · ' + codPct(c.converted, c.uses) + '</small>' : ''), 'Suscriptos')}</div>
       <div class="cod-ac"><button class="btn sm sec" data-codusers="${esc(c.code)}" aria-expanded="${abierto}">${abierto ? 'Ocultar personas' : 'Personas'}</button><button class="btn sm sec" data-codedit="${esc(c.code)}">Editar</button><button class="btn sm ${c.active ? 'sec' : ''}" data-codtog="${esc(c.code)}" data-on="${c.active ? '0' : '1'}">${c.active ? 'Pausar' : 'Reactivar'}</button><button class="cod-x" data-coddel="${esc(c.code)}" title="Dar de baja ${esc(c.code)}" aria-label="Dar de baja ${esc(c.code)}">Dar de baja</button></div>
       ${abierto ? codUsers(c.code) : ''}</div>`;
   }).join('');
@@ -6617,9 +6649,9 @@ function liveCodigos() {
   const hrows = H.map((c) => {
     const abierto = COD.open === c.code;
     return `<tr><td><b style="letter-spacing:.5px">${esc(c.code)}</b>${c.is_test ? ' <span class="badge b-borrador">Prueba interna</span>' : ''}${c.label ? `<div class="hint">${esc(c.label)}</div>` : ''}${c.notes ? `<div class="hint">${esc(c.notes)}</div>` : ''}</td>
-      <td>${esc(COD_CANAL[c.channel] || c.channel)}<div class="hint">${c.audience === 'all' ? 'Para todos' : 'Solo nuevos'}</div></td><td>${c.kind === 'price' ? 'Descuento $' + esc(Number(c.promo_price || 0).toLocaleString('es-AR')) : esc(String(c.days)) + ' días'}</td>
+      <td>${esc(COD_CANAL[c.channel] || c.channel)}<div class="hint">${c.audience === 'all' ? 'Para todos' : 'Solo nuevos'}</div></td><td>${c.kind === 'once' ? 'Pago único $' + esc(Number(c.promo_price || 0).toLocaleString('es-AR')) + ' · ' + esc(String(c.promo_months)) + ' meses' : c.kind === 'price' ? 'Descuento $' + esc(Number(c.promo_price || 0).toLocaleString('es-AR')) : esc(String(c.days)) + ' días'}</td>
       <td>${codFecha(c.created_at)}</td><td>${codFecha(c.deleted_at)}${c.deleted_by ? `<div class="hint">${esc(c.deleted_by)}</div>` : ''}</td>
-      <td>${esc(String(c.uses))}</td><td>${esc(String(c.coffees))}${c.uses ? `<div class="hint">${esc(String(c.used_coffee))} de ${esc(String(c.uses))} canjearon</div>` : ''}</td>
+      <td>${esc(String(c.kind === 'once' ? c.pass_sold || 0 : c.uses))}</td><td>${esc(String(c.coffees))}${c.uses ? `<div class="hint">${esc(String(c.used_coffee))} de ${esc(String(c.uses))} canjearon</div>` : ''}</td>
       <td>${esc(String(c.converted))}<div class="hint">${codPct(c.converted, c.uses)}</div></td>
       <td><button class="btn sm sec" data-codusers="${esc(c.code)}">${abierto ? 'Ocultar' : 'Personas'}</button></td></tr>${abierto ? `<tr><td colspan="9">${codUsers(c.code)}</td></tr>` : ''}`;
   }).join('');
@@ -6657,9 +6689,11 @@ liveBind = function () {
     const e = COD.edit || {};
     const code = (e.code || ($('#cd_code').value || '')).replace(/\s/g, '').toUpperCase();
     if (!/^[A-Z0-9]{4,20}$/.test(code)) return toast('El código va con letras y números, sin espacios (4 a 20).');
-    const kind = e.code ? (e.kind || 'trial') : ($('#cd_kind').value || 'trial'), pr = kind === 'price';
-    const days = pr ? null : num('cd_days');
-    if (!pr && (!days || days < 1 || days > 90)) return toast('Los días gratis van de 1 a 90.');
+    const kind = e.code ? (e.kind || 'trial') : ($('#cd_kind').value || 'trial'), pr = kind === 'price', on = kind === 'once';
+    const days = pr || on ? null : num('cd_days');
+    /* "12.000" se leería como 12: los precios van sin puntos ni comas. */
+    if ((pr || on) && /[^0-9\s]/.test($(pr ? '#cd_pp' : '#cd_op').value || '')) return toast('Escribí el precio sin puntos ni comas. Ej: 12000.');
+    if (!pr && !on && (!days || days < 1 || days > 90)) return toast('Los días gratis van de 1 a 90.');
     const pp = pr ? num('cd_pp') : null, pm = pr ? num('cd_pm') : null, mpd = pr ? num('cd_mpd') : null, pe = pr ? (($('#cd_pe').value || '') || null) : null;
     if (pr && (!pp || pp < 1)) return toast('Poné el precio por mes del descuento.');
     if (pm !== null && (pm < 1 || pm > 36)) return toast('Los meses van de 1 a 36 (o vacío = mientras dure).');
@@ -6668,21 +6702,35 @@ liveBind = function () {
     if (max !== null && max < 1) return toast('El tope de usos tiene que ser 1 o más (o vacío).');
     const exp = ($('#cd_exp').value || '') || null;
     { const ya = !e.code && COD.data && (COD.data.codes || []).find((c) => c.code === code); if (ya) return toast(ya.deleted_at ? 'El código ' + code + ' ya existió y se dio de baja. Elegí otro nombre.' : 'Ya existe un código ' + code + '. Usá "Editar".'); }
+    const op = on ? num('cd_op') : null, om = on ? num('cd_om') : null, uno = on && $('#cd_uno').checked, fin = on ? $('#cd_fin').value : 'base', finc = on && fin === 'code' ? ($('#cd_finc').value || '').replace(/\s/g, '').toUpperCase() : null;
+    if (on && (!op || op < 1)) return toast('Poné el precio total del plan.');
+    if (on && (!om || om < 1 || om > 36)) return toast('Los meses del plan van de 1 a 36.');
+    if (fin === 'code' && !finc) return toast('Poné el código que se va a ofrecer al terminar.');
     b.disabled = true;
-    const x = await api._rpc('admin_save_trial_code', { p_code: code, p_channel: $('#cd_ch').value, p_label: ($('#cd_lb').value || '').trim() || null, p_days: days, p_max_uses: max, p_expires: exp, p_active: e.code ? e.active !== false : true, p_notes: ($('#cd_notes').value || '').trim() || null, p_audience: $('#cd_aud').value, p_kind: kind, p_promo_price: pp, p_promo_months: pm, p_mp_trial_days: mpd, p_promo_ends: pe });
+    const x = on ? await api._rpc('admin_save_pass_code', { p_code: code, p_channel: $('#cd_ch').value, p_label: ($('#cd_lb').value || '').trim() || null, p_price: op, p_months: om, p_once_per_user: uno, p_audience: $('#cd_aud').value, p_max_uses: max, p_expires: exp, p_end_offer: fin, p_end_offer_code: finc, p_active: e.code ? e.active !== false : true, p_notes: ($('#cd_notes').value || '').trim() || null, p_for_members: $('#cd_soc').checked }) : await api._rpc('admin_save_trial_code', { p_code: code, p_channel: $('#cd_ch').value, p_label: ($('#cd_lb').value || '').trim() || null, p_days: days, p_max_uses: max, p_expires: exp, p_active: e.code ? e.active !== false : true, p_notes: ($('#cd_notes').value || '').trim() || null, p_audience: $('#cd_aud').value, p_kind: kind, p_promo_price: pp, p_promo_months: pm, p_mp_trial_days: mpd, p_promo_ends: pe });
     b.disabled = false;
-    if (!x.ok) return toast(/INVALID_CODE_FORMAT/.test(x.error || '') ? 'El código va con letras y números, sin espacios.' : /CODE_DELETED/.test(x.error || '') ? 'Ese código se dio de baja. Elegí otro nombre.' : x.error);
+    if (!x.ok) return toast(x.error);
     COD.edit = null; COD.formOpen = false; toast(e.code ? 'Código guardado.' : 'Código ' + code + ' creado. Ya se puede usar en la app.'); codLoad(true);
   }));
-  { const k = $('#cd_kind'); if (k && !k.disabled) k.onchange = () => { COD.kind = k.value; const pr = k.value === 'price'; $a('.cod-pr', (f) => (f.style.display = pr ? '' : 'none')); $a('.cod-tr', (f) => (f.style.display = pr ? 'none' : '')); }; }
+  { const k = $('#cd_kind'); if (k && !k.disabled) k.onchange = () => { COD.kind = k.value; const v = k.value; $a('.cod-pr', (f) => (f.style.display = v === 'price' ? '' : 'none')); $a('.cod-tr', (f) => (f.style.display = v === 'trial' ? '' : 'none')); $a('.cod-on', (f) => (f.style.display = v === 'once' ? '' : 'none')); if (v === 'once') { if (COD.audPrev == null) COD.audPrev = $('#cd_aud').value; $('#cd_aud').value = 'all'; } else if (COD.audPrev != null) { $('#cd_aud').value = COD.audPrev; COD.audPrev = null; } $a('.cod-no', (f) => (f.style.display = v === 'once' ? 'none' : '')); codFinSync(); }; }
+  { const u = $('#cd_uno'), f = $('#cd_fin'); if (u) u.onchange = codFinSync; { const a = $('#cd_aud'); if (a && !a.onchange) a.onchange = codFinSync; } codFinSync(); if (f) f.onchange = codFinSync; }
   $a('[data-codcancel]', (b) => (b.onclick = () => { COD.edit = null; COD.formOpen = false; render(); }));
-  $a('[data-codnew]', (b) => (b.onclick = () => { COD.edit = null; COD.kind = 'trial'; COD.formOpen = true; render(); const f = document.getElementById('codform'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'start' }); const i = document.getElementById('cd_code'); if (i) i.focus({ preventScroll: true }); } }));
+  $a('[data-codnew]', (b) => (b.onclick = () => { COD.edit = null; COD.kind = 'trial'; COD.audPrev = null; COD.formOpen = true; render(); const f = document.getElementById('codform'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'start' }); const i = document.getElementById('cd_code'); if (i) i.focus({ preventScroll: true }); } }));
   $a('[data-codedit]', (b) => (b.onclick = () => { COD.edit = ((COD.data || {}).codes || []).find((c) => c.code === b.dataset.codedit) || null; render(); const f = document.getElementById('codform'); if (f) f.scrollIntoView({ behavior: 'smooth' }); }));
+  $a('[data-codres]', (b) => (b.onclick = async () => {
+    b.disabled = true;
+    const r = await api._rpc('admin_pass_resolve', { p_payment: b.dataset.codres });
+    if (!r.ok) { b.disabled = false; return toast(r.error); }
+    const c = COD.open, u = await api._rpc('admin_pass_code_users', { p_code: c });
+    if (u.ok && Array.isArray(u.data)) COD.users[c] = u.data;
+    toast('Listo, sale de la lista para revisar.'); codLoad(true);
+  }));
   $a('[data-codusers]', (b) => (b.onclick = async () => {
     const c = b.dataset.codusers;
     if (COD.open === c) { COD.open = ''; return render(); }
     COD.open = c; delete COD.users[c]; render();
-    const r = await api._rpc('admin_trial_code_users', { p_code: c });
+    const once = ((COD.data || {}).codes || []).some((x) => x.code === c && x.kind === 'once');
+    const r = await api._rpc(once ? 'admin_pass_code_users' : 'admin_trial_code_users', { p_code: c });
     COD.users[c] = r.ok && Array.isArray(r.data) ? r.data : [];
     if (!r.ok) toast(r.error);
     if (aview === 'codigos') render();
@@ -7367,7 +7415,7 @@ function actResumen() {
     ${tile('En prueba de Mercado Pago', v('mp_trial'), 'Suscriptos, todavía sin primer cobro')}
     ${tile('En prueba con código', v('code_trial'), 'Código vigente, sin suscripción')}
     ${ACTPD.n ? `<div class="card kcard" role="button" tabindex="0" data-actpd aria-label="Pago rechazado: ${actN(ACTPD.n)}. Ver detalle" style="margin:0"><div class="muted">Pago rechazado</div><div class="kpi">${actN(ACTPD.n)}</div><div class="hint">Mercado Pago reintenta el cobro<span class="kgo"> Ver detalle →</span></div></div>` : tile('Pago rechazado', ACTPD.n === null ? '—' : '0', 'Ningún cobro rechazado')}</div>
-    <p class="hint" style="margin-top:8px">${N ? `Además: ${actN(N.cancelled_access)} cancelaron y siguen con días vigentes · ${actN(N.lifetime)} vitalicios. ` : ''}La evolución día a día está en Reportes → Membresías.</p>`;
+    <p class="hint" style="margin-top:8px">${N ? `Además: ${N.passes ? actN(N.passes) + ' con plan de pago único · ' : ''}${actN(N.cancelled_access)} cancelaron y siguen con días vigentes · ${actN(N.lifetime)} vitalicios. ` : ''}La evolución día a día está en Reportes → Membresías.</p>`;
 }
 
 function actChart() {
@@ -7389,7 +7437,7 @@ function actChart() {
     <p class="hint">Hoy: <b>${actN(N.paid)}</b> socios pagos · <b>${actN(N.mp_trial)}</b> en prueba de Mercado Pago · <b>${actN(N.code_trial)}</b> en prueba con código. Últimos 30 días; pasá el mouse por una columna para ver el detalle.</p>
     <div class="rep-barsw"><div class="rep-bars" role="img" aria-label="Activos por tipo por día">${cols}</div></div>
     <div class="rep-legend"><span><i class="at-p"></i>Socios pagos</span><span><i class="at-m"></i>En prueba de Mercado Pago</span><span><i class="at-c"></i>En prueba con código</span></div>
-    <p class="hint" style="margin-top:6px">"Pago" = tiene al menos un cobro aprobado. No incluye vitalicios ni a quienes cancelaron con días vigentes.</p></div>`;
+    <p class="hint" style="margin-top:6px">"Pago" = tiene al menos un cobro aprobado. No incluye vitalicios, planes de pago único ni a quienes cancelaron con días vigentes.</p></div>`;
 }
 
 const _actResumenBase = adminResumen;
