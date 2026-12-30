@@ -1808,6 +1808,7 @@ html:has(.auth2),body:has(.auth2){background:#2A1A12}
 .cod-uno{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
 .cod-fg .cod-uno input{width:18px;height:18px;margin:1px 0 0;flex:none;accent-color:var(--terracota,#A96649)}
 .cod-st em{font-style:normal}.cod-mon{font-size:14px;white-space:nowrap}
+.cod-st:has(>:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
 .cod-uno small{display:block;font-weight:400;color:var(--muted);font-size:12.5px;margin-top:2px}
 .cod-opt{font-weight:400;color:var(--muted);font-size:.9em;margin-left:4px}
 .cod-fb{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px}
@@ -6544,7 +6545,7 @@ document.addEventListener('change', (e) => {
    admin_set_trial_code_active (ver supabase_sql/20261207_codigos_prueba.sql). */
 const COD_CANAL = { alianza: 'Alianza', influencer: 'Influencer', cafeteria: 'Cafetería', mail: 'Mail', otro: 'Otro' };
 const COD_ESTADO = { active: ['Activo', 'b-aprobado'], paused: ['Pausado', 'b-pendiente'], expired: ['Vencido', 'b-borrador'], full: ['Sin cupo', 'b-borrador'] };
-const COD_USR_EST = { en_prueba: 'En prueba', suscripto: 'Se suscribió', cancelo: 'Se suscribió y canceló', pago_pendiente: 'Pago pendiente', termino: 'Terminó sin suscribirse', borrado: 'Cuenta borrada', plan_vigente: 'Plan vigente', plan_por_empezar: 'Pagó, empieza después', plan_terminado: 'Plan terminado', devuelto: 'Pago devuelto', plan_unico: 'Compró un plan', revisar: 'Revisar', resuelto: 'Resuelto a mano' };
+const COD_USR_EST = { en_prueba: 'En prueba', suscripto: 'Se suscribió', cancelo: 'Se suscribió y canceló', pago_pendiente: 'Pago pendiente', termino: 'Terminó sin suscribirse', borrado: 'Cuenta borrada', plan_vigente: 'Plan vigente', plan_por_empezar: 'Pagó, empieza después', plan_terminado: 'Plan terminado', devuelto: 'Pago devuelto', plan_unico: 'Compró un plan', revisar: 'Revisar', resuelto: 'Resuelto a mano', dias_gratis: 'En sus días gratis', con_descuento: 'Paga con descuento', precio_normal: 'Ya paga el precio normal', sin_membresia: 'Ya no tiene membresía', otra_suscripcion: 'Tiene otra suscripción', no_termino: 'No terminó de suscribirse' };
 const COD_REV = { SECOND_PAYMENT: 'Pagó dos veces', ALREADY_USED: 'Ya había usado este código', ALREADY_MEMBER: 'Ya era socio', AMOUNT_MISMATCH: 'El monto no coincide', NO_USER: 'Borró la cuenta y después pagó', REAPPROVED: 'Contracargo a favor, con el plan ya cortado', SUB_NOT_CANCELLED: 'No pudimos confirmar que su suscripción mensual quedó cancelada', CHARGED_BOTH: 'Se le cobró un mes de la suscripción después de pagar el plan' };
 /* Pago único (kind 'once', 29/12): un solo cobro por Mercado Pago que da N meses, sin suscripción.
    Funciones: admin_save_pass_code, admin_pass_code_users (supabase_sql/20261229_pago_unico.sql). */
@@ -6566,6 +6567,7 @@ function codFecha(d) { if (!d) return ''; try { return new Date(d).toLocaleDateS
 /* Fecha de vencimiento a mostrar: el último día en que vale (se guarda como 00:00 del día siguiente). */
 function codUltimoDia(d) { if (!d) return null; const x = new Date(new Date(d).getTime() - 60000); return x; }
 function codIso(x) { if (!x) return ''; const p = (n) => String(n).padStart(2, '0'); return x.getFullYear() + '-' + p(x.getMonth() + 1) + '-' + p(x.getDate()); }
+function codKind(code) { return (((COD.data || {}).codes || []).find((c) => c.code === code) || {}).kind || 'trial'; }
 function codPct(a, b) { return b ? Math.round((a / b) * 100) + '%' : '—'; }
 
 function codForm() {
@@ -6613,10 +6615,19 @@ function codFinSync() {
   if (s.disabled) s.checked = false;
 }
 
+/* Descuentos: las personas salen de las suscripciones, no de las pruebas (admin_price_code_users). */
+function codPriceUsers(u) {
+  const f = (s) => s ? s.split('-').reverse().join('/') : '—';
+  const no = u.filter((x) => !x.done).length, si = u.length - no;
+  const res = si + (si === 1 ? ' persona se suscribió' : ' personas se suscribieron') + (no ? ' · ' + no + (no === 1 ? ' empezó y no terminó' : ' empezaron y no terminaron') : '');
+  return `<div class="cod-users"><p class="muted" style="margin-bottom:8px">${res}</p><div style="overflow-x:auto"><table><tr><th>Persona</th><th>Fecha</th><th>Descuento hasta</th><th>Cafés</th><th>Estado</th></tr>${u.map((x) => `<tr><td><b>${esc(x.name)}</b>${x.email ? `<div class="hint">${esc(x.email)}</div>` : ''}</td><td>${f(x.at)}</td><td>${x.ends ? f(x.ends) : ['dias_gratis', 'con_descuento', 'pago_pendiente'].includes(x.estado) ? 'Mientras dure' : '—'}</td><td>${x.done ? esc(String(x.coffees || 0)) : '—'}</td><td>${esc(COD_USR_EST[x.estado] || x.estado || '—')}</td></tr>`).join('')}</table></div></div>`;
+}
+
 function codUsers(code) {
   const u = COD.users[code];
   if (!u) return '<div class="cod-users"><p class="muted">Cargando…</p></div>';
   if (!u.length) return '<div class="cod-users"><p class="muted">Todavía nadie usó este código.</p></div>';
+  if (codKind(code) === 'price') return codPriceUsers(u);
   const f = (s) => s ? s.split('-').reverse().join('/') : '—';
   return `<div class="cod-users"><div style="overflow-x:auto"><table><tr><th>Persona</th><th>Activó</th><th>${u.some((x) => x.starts || x.payment) ? 'Plan' : 'Prueba hasta'}</th><th>Cafés</th><th>Estado</th></tr>${u.map((x) => `<tr><td><b>${esc(x.name)}</b>${x.email ? `<div class="hint">${esc(x.email)}</div>` : ''}</td><td>${f(x.at)}</td><td>${x.starts ? f(x.starts) + ' al ' : ''}${f(x.ends)}</td><td>${esc(String(x.coffees || 0))}</td><td>${esc(COD_USR_EST[x.estado] || x.estado || '—')}${x.review ? `<div class="hint rep-warn">${esc(COD_REV[x.review] || x.review)}. ${x.review === 'SUB_NOT_CANCELLED' ? 'Fijate en Mercado Pago y, si sigue activa, cancelala' : x.review === 'CHARGED_BOTH' ? 'Devolvele ese cobro mensual (no el del plan) desde Mercado Pago y, si la suscripción sigue activa, cancelala' : 'Pago ' + esc(x.payment || '') + ': devolvelo desde Mercado Pago'}.</div><button class="btn sm sec" style="margin-top:6px" data-codres="${esc(x.payment || '')}">Ya lo resolví</button>` : ''}</td></tr>`).join('')}</table></div></div>`;
 }
@@ -6641,7 +6652,7 @@ function liveCodigos() {
     const meta = [COD_CANAL[c.channel] || c.channel, c.audience === 'all' ? 'Para todos' : 'Solo nuevos', pr || on ? dsc : c.days + ' días gratis', ult ? 'vale hasta ' + codFecha(ult) : 'sin vencimiento'].map(esc).join(' · ');
     return `<div class="cod-it${c.active ? '' : ' off'}">
       <div class="cod-id"><div class="cod-nm"><b>${esc(c.code)}</b><span class="badge ${st[1]}">${st[0]}</span>${c.is_test ? '<span class="badge b-borrador" title="No cuenta en los totales de arriba">Prueba interna</span>' : ''}</div>${c.label ? `<div class="cod-lb">${esc(c.label)}</div>` : ''}<div class="hint">${meta}</div>${c.notes ? `<div class="hint cod-nt">${esc(c.notes)}</div>` : ''}<button class="cod-tst" data-codtest="${esc(c.code)}" data-on="${c.is_test ? '0' : '1'}">${c.is_test ? 'Volver a contarlo en los totales' : 'Marcar como prueba interna'}</button></div>
-      <div class="cod-st">${on ? stat(esc(String(c.pass_sold || 0)) + (c.max_uses ? '<small> / ' + esc(String(c.max_uses)) + '</small>' : ''), 'Vendidos') + stat(esc(String(c.pass_active || 0)), 'Vigentes') + stat('<em class="cod-mon">' + money(c.pass_income) + '</em>', 'Cobrado') + (c.pass_review ? stat('<em class="rep-warn">' + esc(String(c.pass_review)) + '</em>', 'Para revisar') : '') : pr ? stat(esc(String(c.uses || 0)) + (c.max_uses ? '<small> / ' + esc(String(c.max_uses)) + '</small>' : ''), 'Usos') + stat(esc(String(c.promo_subs || 0)), 'Suscripciones') + stat(esc(String(c.promo_active || 0)), 'Con promo activa') : stat(esc(String(c.uses)) + (c.max_uses ? '<small> / ' + esc(String(c.max_uses)) + '</small>' : ''), 'Usos') + stat(esc(String(c.active_now)), 'En prueba' + (c.deleted_users ? ' · ' + esc(String(c.deleted_users)) + ' borr' + (c.deleted_users === 1 ? 'ó' : 'aron') + ' la cuenta' : '')) + stat(esc(String(c.coffees)), c.uses ? esc(String(c.used_coffee)) + ' de ' + esc(String(c.uses)) + ' canjearon' : 'Cafés') + stat(esc(String(c.converted)) + (c.uses ? '<small> · ' + codPct(c.converted, c.uses) + '</small>' : ''), 'Suscriptos')}</div>
+      <div class="cod-st">${on ? stat(esc(String(c.pass_sold || 0)) + (c.max_uses ? '<small> / ' + esc(String(c.max_uses)) + '</small>' : ''), 'Vendidos') + stat(esc(String(c.pass_active || 0)), 'Vigentes') + stat('<em class="cod-mon">' + money(c.pass_income) + '</em>', 'Cobrado') + (c.pass_review ? stat('<em class="rep-warn">' + esc(String(c.pass_review)) + '</em>', 'Para revisar') : '') : pr ? stat(esc(String(c.promo_subs || 0)) + (c.max_uses ? '<small> / ' + esc(String(c.max_uses)) + '</small>' : ''), 'Suscripciones') + stat(esc(String(c.promo_active || 0)), 'Con promo activa') : stat(esc(String(c.uses)) + (c.max_uses ? '<small> / ' + esc(String(c.max_uses)) + '</small>' : ''), 'Usos') + stat(esc(String(c.active_now)), 'En prueba' + (c.deleted_users ? ' · ' + esc(String(c.deleted_users)) + ' borr' + (c.deleted_users === 1 ? 'ó' : 'aron') + ' la cuenta' : '')) + stat(esc(String(c.coffees)), c.uses ? esc(String(c.used_coffee)) + ' de ' + esc(String(c.uses)) + ' canjearon' : 'Cafés') + stat(esc(String(c.converted)) + (c.uses ? '<small> · ' + codPct(c.converted, c.uses) + '</small>' : ''), 'Suscriptos')}</div>
       <div class="cod-ac"><button class="btn sm sec" data-codusers="${esc(c.code)}" aria-expanded="${abierto}">${abierto ? 'Ocultar personas' : 'Personas'}</button><button class="btn sm sec" data-codedit="${esc(c.code)}">Editar</button><button class="btn sm ${c.active ? 'sec' : ''}" data-codtog="${esc(c.code)}" data-on="${c.active ? '0' : '1'}">${c.active ? 'Pausar' : 'Reactivar'}</button><button class="cod-x" data-coddel="${esc(c.code)}" title="Dar de baja ${esc(c.code)}" aria-label="Dar de baja ${esc(c.code)}">Dar de baja</button></div>
       ${abierto ? codUsers(c.code) : ''}</div>`;
   }).join('');
@@ -6651,8 +6662,8 @@ function liveCodigos() {
     return `<tr><td><b style="letter-spacing:.5px">${esc(c.code)}</b>${c.is_test ? ' <span class="badge b-borrador">Prueba interna</span>' : ''}${c.label ? `<div class="hint">${esc(c.label)}</div>` : ''}${c.notes ? `<div class="hint">${esc(c.notes)}</div>` : ''}</td>
       <td>${esc(COD_CANAL[c.channel] || c.channel)}<div class="hint">${c.audience === 'all' ? 'Para todos' : 'Solo nuevos'}</div></td><td>${c.kind === 'once' ? 'Pago único $' + esc(Number(c.promo_price || 0).toLocaleString('es-AR')) + ' · ' + esc(String(c.promo_months)) + ' meses' : c.kind === 'price' ? 'Descuento $' + esc(Number(c.promo_price || 0).toLocaleString('es-AR')) : esc(String(c.days)) + ' días'}</td>
       <td>${codFecha(c.created_at)}</td><td>${codFecha(c.deleted_at)}${c.deleted_by ? `<div class="hint">${esc(c.deleted_by)}</div>` : ''}</td>
-      <td>${esc(String(c.kind === 'once' ? c.pass_sold || 0 : c.uses))}</td><td>${esc(String(c.coffees))}${c.uses ? `<div class="hint">${esc(String(c.used_coffee))} de ${esc(String(c.uses))} canjearon</div>` : ''}</td>
-      <td>${esc(String(c.converted))}<div class="hint">${codPct(c.converted, c.uses)}</div></td>
+      <td>${esc(String(c.kind === 'once' ? c.pass_sold || 0 : c.kind === 'price' ? c.promo_subs || 0 : c.uses))}</td><td>${c.kind === 'price' ? '—' : esc(String(c.coffees))}${c.uses ? `<div class="hint">${esc(String(c.used_coffee))} de ${esc(String(c.uses))} canjearon</div>` : ''}</td>
+      <td>${c.kind === 'price' ? esc(String(c.promo_subs || 0)) : `${esc(String(c.converted))}<div class="hint">${codPct(c.converted, c.uses)}</div>`}</td>
       <td><button class="btn sm sec" data-codusers="${esc(c.code)}">${abierto ? 'Ocultar' : 'Personas'}</button></td></tr>${abierto ? `<tr><td colspan="9">${codUsers(c.code)}</td></tr>` : ''}`;
   }).join('');
   const hist = `<details class="card fold" ${COD.histOpen ? 'open' : ''} data-codhist><summary><h2>Historial de códigos dados de baja (${H.length})</h2></summary>${H.length ? `<div style="overflow-x:auto;margin-top:8px"><table><tr><th>Código</th><th>Canal</th><th>Prueba</th><th>Creado</th><th>Dado de baja</th><th>Usos</th><th>Cafés</th><th>Suscriptos</th><th></th></tr>${hrows}</table></div><p class="hint" style="margin-top:10px">Un código dado de baja ya no se puede usar en la app ni volver a crear con el mismo nombre. Las pruebas que estaban en curso siguen hasta su fecha.</p>` : '<p class="muted" style="margin-top:8px">Todavía no diste de baja ningún código.</p>'}</details>`;
@@ -6729,8 +6740,7 @@ liveBind = function () {
     const c = b.dataset.codusers;
     if (COD.open === c) { COD.open = ''; return render(); }
     COD.open = c; delete COD.users[c]; render();
-    const once = ((COD.data || {}).codes || []).some((x) => x.code === c && x.kind === 'once');
-    const r = await api._rpc(once ? 'admin_pass_code_users' : 'admin_trial_code_users', { p_code: c });
+    const r = await api._rpc({ once: 'admin_pass_code_users', price: 'admin_price_code_users' }[codKind(c)] || 'admin_trial_code_users', { p_code: c });
     COD.users[c] = r.ok && Array.isArray(r.data) ? r.data : [];
     if (!r.ok) toast(r.error);
     if (aview === 'codigos') render();
@@ -6740,7 +6750,7 @@ liveBind = function () {
   $a('[data-coddel]', (b) => (b.onclick = () => {
     const c = b.dataset.coddel;
     const info = ((COD.data || {}).codes || []).find((x) => x.code === c) || {};
-    confirmModal({ title: '¿Dar de baja ' + c + '?', text: 'El código deja de funcionar en la app y pasa al historial con sus resultados' + (info.uses ? ' (' + info.uses + ' uso' + (info.uses === 1 ? '' : 's') + ')' : '') + '. Las pruebas que ya están en curso siguen hasta su fecha.', ok: 'Sí, dar de baja', danger: true,
+    confirmModal({ title: '¿Dar de baja ' + c + '?', text: 'El código deja de funcionar en la app y pasa al historial con sus resultados' + (info.kind === 'price' ? (info.promo_subs ? ' (' + info.promo_subs + (info.promo_subs === 1 ? ' suscripción)' : ' suscripciones)') : '') + '. Quienes ya se suscribieron conservan su descuento.' : (info.uses ? ' (' + info.uses + ' uso' + (info.uses === 1 ? '' : 's') + ')' : '') + '. Las pruebas que ya están en curso siguen hasta su fecha.'), ok: 'Sí, dar de baja', danger: true,
       onOk: () => setTimeout(() => confirmModal({ title: 'Confirmá la baja de ' + c, text: 'No se puede deshacer: no vas a poder reactivarlo ni volver a crear un código con el nombre ' + c + '.', ok: 'Dar de baja definitivamente', danger: true, word: c,
         onOk: async () => { const x = await api._rpc('admin_delete_trial_code', { p_code: c }); if (!x.ok) return toast(x.error); if (COD.edit && COD.edit.code === c) COD.edit = null; toast('Código ' + c + ' dado de baja. Lo ves en el historial.'); codLoad(true); } }), 0) });
   }));
